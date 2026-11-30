@@ -496,15 +496,9 @@ function schedule() {
 }
 
 // ===== 동시 송출 창 =====
-// 창 개수별 타일 배치 — 하단 브랜드 위 영역을 빈틈없이 채우고 서로 겹치지 않음 [x, y, w, h]
-const TA = { x: 24, y: 24, w: 1032, h: 1666, g: 20 };
-const HW = (TA.w - TA.g) / 2, HH = (TA.h - TA.g) / 2;
-const SLOTS = {
-  1: [[TA.x, TA.y, TA.w, TA.h]],
-  2: [[TA.x, TA.y, TA.w, HH], [TA.x, TA.y + HH + TA.g, TA.w, HH]],
-  3: [[TA.x, TA.y, TA.w, HH], [TA.x, TA.y + HH + TA.g, HW, HH], [TA.x + HW + TA.g, TA.y + HH + TA.g, HW, HH]],
-  4: [[TA.x, TA.y, HW, HH], [TA.x + HW + TA.g, TA.y, HW, HH], [TA.x, TA.y + HH + TA.g, HW, HH], [TA.x + HW + TA.g, TA.y + HH + TA.g, HW, HH]],
-};
+// 창 개수별 배치: 검수 콘솔 「배치」에서 고른 후보 (GB_LAYOUTS — 콘솔과 공통 정의)
+let layoutSel = gbLayoutSel({});
+const slotsFor = n => n <= 1 ? GB_LAYOUTS[1].full.a : GB_LAYOUTS[n][layoutSel[n]].a;
 function fitCardMsg(el, text, w) {
   el.textContent = text || ''; if (!text) return;
   const maxW = w - 80; el.style.width = maxW + 'px'; el.style.right = 'auto'; // 목표 칸 폭 기준으로 맞춤 (이동 중 크기와 무관)
@@ -562,7 +556,7 @@ let lastCT = performance.now();
   const dt = Math.min(.05, (now - lastCT) / 1000), t = now / 1000; lastCT = now;
   for (const p of panels) {
     if (!p.cards.length) continue;
-    const n = Math.min(4, p.cards.length), L = SLOTS[n];
+    const n = Math.min(4, p.cards.length), L = slotsFor(n);
     p.cards.forEach((c, slot) => {
       const tr = L[Math.min(slot, 3)], age = (now - c.born) / 1000;
       if (!c.r) c.r = tr.slice(); // 처음엔 자기 칸에서 바로 시작
@@ -634,12 +628,12 @@ addEventListener('keydown', e => {
   if (k === 'r' && e.shiftKey) { lights = 0; try { localStorage.setItem(LS_KEY, 0); } catch (err) {} renderLights(false); } // Shift+R: 모인 빛 초기화
 });
 setInterval(() => {
-  hud.textContent = `mode: ${Relay.mode}${paused ? '  [일시정지]' : ''}  multi: ${multiMode}(cap ${wallCap()})  lights: ${lights} (Shift+R 초기화)\nreview: ${reviewOff ? 'OFF(바로 송출)' : 'ON'}  queue: ${queue.length}  pending: ${pendingList.length}  ready: ${ready.size}  played: ${played}\n` +
+  hud.textContent = `mode: ${Relay.mode}${paused ? '  [일시정지]' : ''}  multi: ${multiMode}(cap ${wallCap()}) layout: ${layoutSel[2]}/${layoutSel[3]}/${layoutSel[4]}  lights: ${lights} (Shift+R 초기화)\nreview: ${reviewOff ? 'OFF(바로 송출)' : 'ON'}  queue: ${queue.length}  pending: ${pendingList.length}  ready: ${ready.size}  played: ${played}\n` +
     panels.map(p => `${p.side}: ${p.item ? '#' + p.item.id : p.cards.length ? p.cards.length + '창' : '-'}`).join('  ') + (lastErr ? `\nerr: ${lastErr}` : '');
 }, 500);
 
 function applyReview(c) { const was = reviewOff; reviewOff = (c && c.review_mode) === 'off'; if (reviewOff && !was) poll(); applyMulti(c); checkReload(c); }
-function applyMulti(c) { const v = String((c && c.wall_multi) || '1'); if (v !== multiMode) { multiMode = v; schedule(); } }
+function applyMulti(c) { layoutSel = gbLayoutSel(c); const v = String((c && c.wall_multi) || '1'); if (v !== multiMode) { multiMode = v; schedule(); } }
 // 검수 콘솔의 「송출 화면 새로고침」: wall_reload 값이 바뀌면 재생 중이던 항목을 마무리(파기)하고 새로고침
 let reloadMark, reloading = false;
 async function checkReload(c) {

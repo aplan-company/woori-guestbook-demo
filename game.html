@@ -224,6 +224,38 @@ const USE_SB = !API && !QS.has('local') && typeof SB_URL !== 'undefined' && SB_U
 const Relay = API ? gasRelay(API) : USE_SB ? supabaseRelay(SB_URL, SB_KEY, STAFF_KEY) : (LOCAL_OK ? localRelay() : null);
 const RELAY_KEY = API || (USE_SB ? SB_URL : 'local'); // 접수 기록이 어느 중간지점 것인지 구분
 
+// ===== 동시 송출 창 배치 후보 (검수 콘솔에서 고르고, 외벽이 그대로 사용) =====
+// 벽 한 면 1080×1920 중 하단 브랜드 위 영역(24,24 ~ 1056,1690)을 겹침 없이 빈틈없이 채움. 각 칸 [x, y, w, h]
+const GB_LAYOUTS = (() => {
+  const X = 24, Y = 24, W = 1032, H = 1666, G = 20, hw = (W - G) / 2, hh = (H - G) / 2;
+  const r = (x, y, w, h) => [X + x, Y + y, w, h];
+  const rows = n => Array.from({ length: n }, (_, i) => r(0, i * (H + G) / n, W, (H - (n - 1) * G) / n));
+  return {
+    1: { full: { name: '한 칸', a: [r(0, 0, W, H)] } },
+    2: {
+      rows:    { name: '위 · 아래', a: rows(2) },
+      cols:    { name: '좌 · 우', a: [r(0, 0, hw, H), r(hw + G, 0, hw, H)] },
+      bigtop:  { name: '위가 크게', a: [r(0, 0, W, 1030), r(0, 1050, W, H - 1050)] },
+      bigleft: { name: '왼쪽이 크게', a: [r(0, 0, 620, H), r(640, 0, W - 640, H)] },
+    },
+    3: {
+      top1:    { name: '위 하나 + 아래 둘', a: [r(0, 0, W, hh), r(0, hh + G, hw, hh), r(hw + G, hh + G, hw, hh)] },
+      bottom1: { name: '위 둘 + 아래 하나', a: [r(0, 0, hw, hh), r(hw + G, 0, hw, hh), r(0, hh + G, W, hh)] },
+      left1:   { name: '왼쪽 크게 + 오른쪽 둘', a: [r(0, 0, hw, H), r(hw + G, 0, hw, hh), r(hw + G, hh + G, hw, hh)] },
+      stack:   { name: '가로 띠 3단', a: rows(3) },
+    },
+    4: {
+      grid:    { name: '2 × 2', a: [r(0, 0, hw, hh), r(hw + G, 0, hw, hh), r(0, hh + G, hw, hh), r(hw + G, hh + G, hw, hh)] },
+      top1:    { name: '위 하나 + 아래 셋', a: [r(0, 0, W, hh), ...[0, 1, 2].map(i => r(i * (W + G) / 3, hh + G, (W - 2 * G) / 3, hh))] },
+      brick:   { name: '벽돌 엇갈림', a: [r(0, 0, hw, 920), r(0, 940, hw, H - 940), r(hw + G, 0, hw, H - 940), r(hw + G, H - 920, hw, 920)] },
+      stack:   { name: '가로 띠 4단', a: rows(4) },
+    },
+  };
+})();
+const GB_LAYOUT_DEFAULT = { 2: 'rows', 3: 'top1', 4: 'grid' };
+function gbLayoutSel(cfg) { let sel = {}; try { sel = JSON.parse((cfg && cfg.wall_layout) || '{}') || {}; } catch (e) {} 
+  const out = {}; for (const n of [2, 3, 4]) out[n] = sel[n] && GB_LAYOUTS[n][sel[n]] ? sel[n] : GB_LAYOUT_DEFAULT[n]; return out; }
+
 function supabaseRelay(url, key, staffKey) {
   const sb = window.supabase.createClient(url, key, { auth: { persistSession: false } });
   const BUCKET = 'guestbook';
@@ -394,7 +426,7 @@ function localRelay() {
   };
 }
 
-const DEFAULT_CONFIG = { capture_mode: 'both', review_mode: 'on', wall_multi: '1' }; // review_mode: on(검수) | off(검수 없이 바로 송출)
+const DEFAULT_CONFIG = { capture_mode: 'both', review_mode: 'on', wall_multi: '1', wall_layout: '{}' }; // review_mode: on(검수) | off(검수 없이 바로 송출)
 function mimeExt(m) { return m.includes('mp4') ? 'mp4' : m.includes('webm') ? 'webm' : m.includes('png') ? 'png' : m.includes('webp') ? 'webp' : m.includes('jpeg') || m.includes('jpg') ? 'jpg' : 'bin'; }
 
 function blobToBase64(blob) {
@@ -688,15 +720,9 @@ function schedule() {
 }
 
 // ===== 동시 송출 창 =====
-// 창 개수별 타일 배치 — 하단 브랜드 위 영역을 빈틈없이 채우고 서로 겹치지 않음 [x, y, w, h]
-const TA = { x: 24, y: 24, w: 1032, h: 1666, g: 20 };
-const HW = (TA.w - TA.g) / 2, HH = (TA.h - TA.g) / 2;
-const SLOTS = {
-  1: [[TA.x, TA.y, TA.w, TA.h]],
-  2: [[TA.x, TA.y, TA.w, HH], [TA.x, TA.y + HH + TA.g, TA.w, HH]],
-  3: [[TA.x, TA.y, TA.w, HH], [TA.x, TA.y + HH + TA.g, HW, HH], [TA.x + HW + TA.g, TA.y + HH + TA.g, HW, HH]],
-  4: [[TA.x, TA.y, HW, HH], [TA.x + HW + TA.g, TA.y, HW, HH], [TA.x, TA.y + HH + TA.g, HW, HH], [TA.x + HW + TA.g, TA.y + HH + TA.g, HW, HH]],
-};
+// 창 개수별 배치: 검수 콘솔 「배치」에서 고른 후보 (GB_LAYOUTS — 콘솔과 공통 정의)
+let layoutSel = gbLayoutSel({});
+const slotsFor = n => n <= 1 ? GB_LAYOUTS[1].full.a : GB_LAYOUTS[n][layoutSel[n]].a;
 function fitCardMsg(el, text, w) {
   el.textContent = text || ''; if (!text) return;
   const maxW = w - 80; el.style.width = maxW + 'px'; el.style.right = 'auto'; // 목표 칸 폭 기준으로 맞춤 (이동 중 크기와 무관)
@@ -754,7 +780,7 @@ let lastCT = performance.now();
   const dt = Math.min(.05, (now - lastCT) / 1000), t = now / 1000; lastCT = now;
   for (const p of panels) {
     if (!p.cards.length) continue;
-    const n = Math.min(4, p.cards.length), L = SLOTS[n];
+    const n = Math.min(4, p.cards.length), L = slotsFor(n);
     p.cards.forEach((c, slot) => {
       const tr = L[Math.min(slot, 3)], age = (now - c.born) / 1000;
       if (!c.r) c.r = tr.slice(); // 처음엔 자기 칸에서 바로 시작
@@ -826,12 +852,12 @@ addEventListener('keydown', e => {
   if (k === 'r' && e.shiftKey) { lights = 0; try { localStorage.setItem(LS_KEY, 0); } catch (err) {} renderLights(false); } // Shift+R: 모인 빛 초기화
 });
 setInterval(() => {
-  hud.textContent = `mode: ${Relay.mode}${paused ? '  [일시정지]' : ''}  multi: ${multiMode}(cap ${wallCap()})  lights: ${lights} (Shift+R 초기화)\nreview: ${reviewOff ? 'OFF(바로 송출)' : 'ON'}  queue: ${queue.length}  pending: ${pendingList.length}  ready: ${ready.size}  played: ${played}\n` +
+  hud.textContent = `mode: ${Relay.mode}${paused ? '  [일시정지]' : ''}  multi: ${multiMode}(cap ${wallCap()}) layout: ${layoutSel[2]}/${layoutSel[3]}/${layoutSel[4]}  lights: ${lights} (Shift+R 초기화)\nreview: ${reviewOff ? 'OFF(바로 송출)' : 'ON'}  queue: ${queue.length}  pending: ${pendingList.length}  ready: ${ready.size}  played: ${played}\n` +
     panels.map(p => `${p.side}: ${p.item ? '#' + p.item.id : p.cards.length ? p.cards.length + '창' : '-'}`).join('  ') + (lastErr ? `\nerr: ${lastErr}` : '');
 }, 500);
 
 function applyReview(c) { const was = reviewOff; reviewOff = (c && c.review_mode) === 'off'; if (reviewOff && !was) poll(); applyMulti(c); checkReload(c); }
-function applyMulti(c) { const v = String((c && c.wall_multi) || '1'); if (v !== multiMode) { multiMode = v; schedule(); } }
+function applyMulti(c) { layoutSel = gbLayoutSel(c); const v = String((c && c.wall_multi) || '1'); if (v !== multiMode) { multiMode = v; schedule(); } }
 // 검수 콘솔의 「송출 화면 새로고침」: wall_reload 값이 바뀌면 재생 중이던 항목을 마무리(파기)하고 새로고침
 let reloadMark, reloading = false;
 async function checkReload(c) {

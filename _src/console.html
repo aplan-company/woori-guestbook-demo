@@ -46,6 +46,22 @@
   .seg button { border:0; background:transparent; color:#fff; font:inherit; min-width:30px; padding:6px 9px; border-radius:999px; cursor:pointer; transition:background .25s, color .25s; }
   .seg button:hover { background:rgba(255,255,255,.2); }
   .seg button.on { background:#fff; color:var(--blue); box-shadow:0 6px 18px rgba(10,26,51,.25); }
+  .seg { position:relative; } .seg i.bar { width:1px; height:18px; background:rgba(255,255,255,.4); margin:0 4px; }
+  .seg #layBtn.open { background:#fff; color:var(--blue); }
+  /* 창 배치 고르기 (개수별 후보 4가지) */
+  .layPanel { position:absolute; top:calc(100% + 12px); left:0; z-index:20; display:none; width:560px; padding:18px 20px 14px; border-radius:22px; background:#fff; color:var(--ink);
+    box-shadow:0 0 0 1px var(--line), 0 24px 60px rgba(10,26,51,.25); white-space:normal; cursor:default; }
+  .layPanel.on { display:block; animation: cIn .3s var(--spring); }
+  .layPanel h4 { margin:0 0 4px; font-size:15px; color:#0b1f3a; } .layPanel p { margin:0 0 12px; font-size:12px; font-weight:400; color:#5d6b82; }
+  .layRow { display:flex; align-items:flex-start; gap:12px; padding:10px 0; border-top:1px solid var(--line); }
+  .layRow > b { flex:none; width:44px; padding-top:40px; font-size:13px; color:#1673ff; }
+  .layPanel .layOpt { flex:1; min-width:0; display:flex; flex-direction:column; align-items:center; gap:7px; padding:8px 4px 9px; border:0; border-radius:14px;
+    background:transparent; box-shadow:none; cursor:pointer; font-size:11.5px; font-weight:500; line-height:1.3; color:#5d6b82; }
+  .layPanel .layOpt:hover { background:#eef4ff; }
+  .layPanel .layOpt.on { background:#e3edff; color:#1673ff; font-weight:700; box-shadow:inset 0 0 0 2px #1673ff; }
+  .lt { position:relative; width:54px; height:96px; border-radius:7px; background:#d8e4f7; overflow:hidden; }
+  .lt i { position:absolute; border-radius:3px; background:linear-gradient(160deg,#39b8ff,#1673ff); }
+  .lt::after { content:""; position:absolute; left:20%; right:20%; bottom:3%; height:3%; border-radius:2px; background:#9fb2cf; }
   .mswitch.rbtn .ic { font-size:16px; line-height:1; display:inline-block; transition:transform .6s var(--spring); }
   .mswitch.rbtn.armed { background:#fff; color:var(--blue); }
   .mswitch.rbtn.spin .ic { transform:rotate(360deg); }
@@ -83,7 +99,8 @@
   <span class="stat">검수 대기<b id="n-pending">0</b></span>
   <span class="stat">송출 대기<b id="n-approved">0</b></span>
   <button class="mswitch rbtn" id="wreload" title="외벽 송출 화면(송출 PC)을 원격으로 새로고침합니다. 실수 방지를 위해 두 번 눌러야 실행돼요"><span>송출 화면 새로고침</span><span class="ic">⟳</span></button>
-  <div class="seg" id="multiSeg" title="사람이 많을 때 한 벽에 여러 인사를 함께 띄워요. 자동은 대기 인원에 따라 벽마다 1~4개로 조절해요"><span>동시 송출</span><button data-v="1">1</button><button data-v="2">2</button><button data-v="3">3</button><button data-v="4">4</button><button data-v="auto">자동</button></div>
+  <div class="seg" id="multiSeg" title="사람이 많을 때 한 벽에 여러 인사를 함께 띄워요. 자동은 대기 인원에 따라 벽마다 1~4개로 조절해요"><span>동시 송출</span><button data-v="1">1</button><button data-v="2">2</button><button data-v="3">3</button><button data-v="4">4</button><button data-v="auto">자동</button><i class="bar"></i><button id="layBtn" title="창이 2·3·4개일 때 벽에 놓이는 배치를 골라요">배치 ▾</button>
+    <div class="layPanel" id="layPanel"><h4>창 배치</h4><p>동시에 뜬 창 개수별로 외벽 배치를 골라요. 바꾸면 외벽에 바로 반영돼요 (재생 중인 창은 새 배치로 부드럽게 옮겨감).</p><div id="layRows"></div></div></div>
   <button class="mswitch" id="rswitch" title="OFF로 두면 검수 없이 접수 즉시 외벽 송출 대기열로 넘어갑니다"><span id="rlabel">검수 ON</span><span class="tg"></span></button>
   <button class="mswitch" id="mswitch" title="네트워크가 혼잡할 때 모든 폰을 사진 모드로만 촬영하게 합니다"><span id="mlabel">사진 전용 모드 OFF</span><span class="tg"></span></button>
   <span class="mode" id="mode"></span>
@@ -239,15 +256,37 @@ document.getElementById('mswitch').onclick = async () => {
 let multiV = '1';
 function renderMulti(cfg) {
   multiV = String((cfg && cfg.wall_multi) || '1');
-  document.querySelectorAll('#multiSeg button').forEach(b => b.classList.toggle('on', b.dataset.v === multiV));
+  document.querySelectorAll('#multiSeg > button[data-v]').forEach(b => b.classList.toggle('on', b.dataset.v === multiV));
 }
-document.querySelectorAll('#multiSeg button').forEach(b => b.onclick = async () => {
+document.querySelectorAll('#multiSeg > button[data-v]').forEach(b => b.onclick = async () => {
   const v = b.dataset.v; if (v === multiV) return;
   try { await Relay.setConfig('wall_multi', v); renderMulti({ wall_multi: v });
     toast(v === '1' ? '벽마다 한 명씩 크게 송출해요' : v === 'auto' ? '대기 인원에 따라 벽마다 1~4개를 자동으로 함께 띄워요' : `벽마다 최대 ${v}개를 함께 띄워요`); }
   catch (e) { toast('전환 실패: ' + e.message + (STAFF_KEY ? '' : ' (주소에 ?key= 필요)')); }
 });
-const applyCfg = (c) => { renderMode(c); renderReview(c); renderMulti(c); };
+// ---- 창 배치 후보 (개수별)
+let laySel = gbLayoutSel({});
+function renderLayout(cfg) {
+  laySel = gbLayoutSel(cfg);
+  const box = document.getElementById('layRows'); box.innerHTML = '';
+  for (const n of [2, 3, 4]) {
+    const row = document.createElement('div'); row.className = 'layRow'; row.innerHTML = `<b>${n}개</b>`;
+    for (const [k, L] of Object.entries(GB_LAYOUTS[n])) {
+      const b = document.createElement('button'); b.className = 'layOpt' + (laySel[n] === k ? ' on' : '');
+      b.innerHTML = '<div class="lt">' + L.a.map(([x, y, w, h]) => `<i style="left:${x / 10.8}%;top:${y / 19.2}%;width:${w / 10.8}%;height:${h / 19.2}%"></i>`).join('') + `</div>${L.name}`;
+      b.onclick = async (e) => { e.stopPropagation(); if (laySel[n] === k) return; const next = { ...laySel, [n]: k };
+        try { await Relay.setConfig('wall_layout', JSON.stringify(next)); renderLayout({ wall_layout: JSON.stringify(next) }); toast(`창 ${n}개일 때: ${L.name}`); }
+        catch (err) { toast('전환 실패: ' + err.message + (STAFF_KEY ? '' : ' (주소에 ?key= 필요)')); } };
+      row.append(b);
+    }
+    box.append(row);
+  }
+}
+document.getElementById('layBtn').onclick = (e) => { e.stopPropagation(); const p = document.getElementById('layPanel'); p.classList.toggle('on'); e.currentTarget.classList.toggle('open', p.classList.contains('on')); };
+document.getElementById('layPanel').onclick = (e) => e.stopPropagation();
+document.addEventListener('click', () => { document.getElementById('layPanel').classList.remove('on'); document.getElementById('layBtn').classList.remove('open'); });
+renderLayout({});
+const applyCfg = (c) => { renderMode(c); renderReview(c); renderMulti(c); renderLayout(c); };
 Relay.getConfig && Relay.getConfig().then(applyCfg);
 Relay.subscribeConfig && Relay.subscribeConfig(applyCfg);
 setInterval(() => Relay.getConfig && Relay.getConfig().then(applyCfg).catch(() => {}), 15000);
