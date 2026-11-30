@@ -189,12 +189,13 @@
   .panel.live:not(.out) .sep { background:#fff; opacity:.5; }
   /* ===== 동시 송출: 한 벽에 여러 창이 떠다니며 앞뒤 레이어가 계속 바뀜 ===== */
   .cards { position:absolute; inset:0; z-index:4; pointer-events:none; }
-  .mc { position:absolute; left:0; top:0; width:820px; height:1300px; margin:-650px 0 0 -410px; border-radius:64px; overflow:hidden; background:#0a1a33;
-    box-shadow:0 40px 90px rgba(3,14,44,.45); will-change:transform, filter, opacity; transform-origin:50% 50%; opacity:0; }
+  .mc { position:absolute; left:0; top:0; border-radius:44px; overflow:hidden; background:#0a1a33;
+    box-shadow:0 24px 60px rgba(3,14,44,.35); will-change:transform, filter, opacity; transform-origin:50% 50%; opacity:0; }
+  .mc video, .mc img { object-position:50% 38%; }
   .mc video, .mc img { position:absolute; inset:0; width:100%; height:100%; object-fit:cover; transform:scaleX(-1); }
   .mc img { display:none; } .mc.photo img { display:block; animation: kb 11s ease-out forwards; } .mc.photo video { display:none; }
   .mc .shade { position:absolute; left:0; right:0; bottom:0; height:46%; background:linear-gradient(rgba(6,20,48,0), rgba(6,20,48,.82) 72%); }
-  .mc .mm { position:absolute; left:40px; right:40px; bottom:70px; font-family:"NanumPen",cursive; color:#fff; line-height:1; text-align:center; word-break:keep-all;
+  .mc .mm { position:absolute; left:40px; right:40px; bottom:56px; font-family:"NanumPen",cursive; color:#fff; line-height:1; text-align:center; word-break:keep-all;
     text-shadow:0 0 6px rgba(255,255,255,.6), 0 0 30px rgba(57,184,255,.9), 0 6px 24px rgba(0,0,0,.45); opacity:0; transform:translateY(30px); transition:opacity .8s .9s, transform .9s .9s var(--spring); }
   .mc.shown .mm { opacity:1; transform:none; }
   .panel.multi .idle { opacity:0; transform:translateY(40px); pointer-events:none; }
@@ -687,16 +688,20 @@ function schedule() {
 }
 
 // ===== 동시 송출 창 =====
-const SLOTS = { // 창 개수별 기본 자리(중심 좌표)와 크기 — 실제 위치는 천천히 떠다님
-  1: { s: .98, a: [[540, 880]] },
-  2: { s: .64, a: [[390, 650], [690, 1130]] },
-  3: { s: .54, a: [[320, 560], [760, 810], [420, 1240]] },
-  4: { s: .48, a: [[310, 520], [770, 610], [330, 1160], [760, 1260]] },
+// 창 개수별 타일 배치 — 하단 브랜드 위 영역을 빈틈없이 채우고 서로 겹치지 않음 [x, y, w, h]
+const TA = { x: 24, y: 24, w: 1032, h: 1666, g: 20 };
+const HW = (TA.w - TA.g) / 2, HH = (TA.h - TA.g) / 2;
+const SLOTS = {
+  1: [[TA.x, TA.y, TA.w, TA.h]],
+  2: [[TA.x, TA.y, TA.w, HH], [TA.x, TA.y + HH + TA.g, TA.w, HH]],
+  3: [[TA.x, TA.y, TA.w, HH], [TA.x, TA.y + HH + TA.g, HW, HH], [TA.x + HW + TA.g, TA.y + HH + TA.g, HW, HH]],
+  4: [[TA.x, TA.y, HW, HH], [TA.x + HW + TA.g, TA.y, HW, HH], [TA.x, TA.y + HH + TA.g, HW, HH], [TA.x + HW + TA.g, TA.y + HH + TA.g, HW, HH]],
 };
-function fitCardMsg(el, text) {
+function fitCardMsg(el, text, w) {
   el.textContent = text || ''; if (!text) return;
-  let size = 130; el.style.fontSize = size + 'px';
-  while (size > 64 && (el.scrollWidth > 740 || el.offsetHeight > size * 2 + 6)) { size -= 6; el.style.fontSize = size + 'px'; }
+  const maxW = w - 80; el.style.width = maxW + 'px'; el.style.right = 'auto'; // 목표 칸 폭 기준으로 맞춤 (이동 중 크기와 무관)
+  let size = Math.round(Math.min(140, w * .13)); el.style.fontSize = size + 'px';
+  while (size > 40 && (el.scrollWidth > maxW || el.offsetHeight > size * 2 + 6)) { size -= 4; el.style.fontSize = size + 'px'; }
 }
 function spawnCard(p, it) {
   clearTimeout(p.scT);
@@ -705,9 +710,7 @@ function spawnCard(p, it) {
   el.innerHTML = '<video muted playsinline></video><img alt=""><div class="shade"></div><div class="mm"></div>';
   p.cardsEl.append(el);
   const now = performance.now(), last = p.cards[p.cards.length - 1];
-  const c = { el, it, born: now, leaving: 0, ph: Math.random() * 6.28, ph2: Math.random() * 6.28, ph3: Math.random() * 6.28,
-    x: last ? last.x : 540, y: last ? last.y + 200 : 900 };
-  fitCardMsg(el.querySelector('.mm'), it.message || '');
+  const c = { el, it, born: now, leaving: 0, ph: Math.random() * 6.28, ph2: Math.random() * 6.28, ph3: Math.random() * 6.28, r: null, fitW: 0 };
   const url = ready.get(it.id); ready.delete(it.id);
   const video = el.querySelector('video'), img = el.querySelector('img');
   const isPhoto = String(it.mime || '').startsWith('image');
@@ -718,7 +721,7 @@ function spawnCard(p, it) {
     c.leaving = performance.now();
     Relay.setStatus(it.id, 'played', p.side).catch(() => {}); // → 중간지점에서 즉시 파기
     played++; lights++; try { localStorage.setItem(LS_KEY, lights); } catch (e) {}
-    setTimeout(() => {
+    setTimeout(() => { // 다 줄어든 뒤에 빠져서, 남은 창이 그 자리를 채움 (겹치지 않게)
       el.remove(); video.removeAttribute('src'); video.load(); img.removeAttribute('src'); URL.revokeObjectURL(url);
       p.cards.splice(p.cards.indexOf(c), 1);
       if (!p.cards.length) { p.el.classList.remove('multi'); replayIdleText(p); }
@@ -742,7 +745,8 @@ function spawnCard(p, it) {
 function cardBurst(p, c) {
   const i = panels.indexOf(p), ox = i * PANEL_W;
   for (let k = 0; k < 60; k++) { const a = Math.random() * 6.28, sp = (Math.random() * 6 + 2) * S;
-    sparks.push({ x: ox + c.x * S, y: c.y * S, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, life: 1, r: (Math.random() * 4 + 2) * S, c: Math.random() < .5 ? '22,115,255' : '57,184,255' }); }
+    const cx = c.r ? c.r[0] + c.r[2] / 2 : 540, cy = c.r ? c.r[1] + c.r[3] / 2 : 900;
+    sparks.push({ x: ox + cx * S, y: cy * S, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, life: 1, r: (Math.random() * 4 + 2) * S, c: Math.random() < .5 ? '22,115,255' : '57,184,255' }); }
 }
 const smooth = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 let lastCT = performance.now();
@@ -750,30 +754,22 @@ let lastCT = performance.now();
   const dt = Math.min(.05, (now - lastCT) / 1000), t = now / 1000; lastCT = now;
   for (const p of panels) {
     if (!p.cards.length) continue;
-    const live = p.cards.filter(c => !c.leaving), n = Math.max(1, Math.min(4, live.length)), L = SLOTS[n];
-    const depth = new Map();
-    p.cards.forEach(c => {
-      const age = (now - c.born) / 1000;
-      // 깊이: 창마다 다른 주기로 앞뒤를 오가며, 막 도착한 창은 3초간 맨 앞
-      const cyc = .5 + .5 * Math.sin(t * .42 + c.ph) * Math.cos(t * .17 + c.ph2);
-      const d = c.leaving ? 0 : 1 + (cyc - 1) * smooth(0, 3.2, age);
-      depth.set(c, d);
-      const slot = live.indexOf(c);
-      if (slot >= 0) { // 자리로 천천히 흘러감 + 떠다님
-        const [ax, ay] = L.a[slot];
-        const tx = ax + 46 * Math.sin(t * .23 + c.ph) + 18 * Math.sin(t * .61 + c.ph3), ty = ay + 40 * Math.sin(t * .19 + c.ph2) + 14 * Math.cos(t * .53 + c.ph);
-        const k = Math.min(1, dt * 1.6); c.x += (tx - c.x) * k; c.y += (ty - c.y) * k;
-      }
-      const ap = smooth(0, .9, age), lv = c.leaving ? smooth(0, .9, (now - c.leaving) / 1000) : 0;
-      c.s = L.s * (.9 + .16 * d) * (.35 + .65 * ap) * (1 - .7 * lv);
-      c.rot = 2.4 * Math.sin(t * .3 + c.ph3) * (1 - lv);
-      c.op = ap * (1 - lv); c.br = .68 + .32 * d; c.rad = 64 + (1 - ap) * 340;
+    const n = Math.min(4, p.cards.length), L = SLOTS[n];
+    p.cards.forEach((c, slot) => {
+      const tr = L[Math.min(slot, 3)], age = (now - c.born) / 1000;
+      if (!c.r) c.r = tr.slice(); // 처음엔 자기 칸에서 바로 시작
+      const k = Math.min(1, dt * 6); // 칸이 바뀌면 빠르게 미끄러져 재배치 (겹치는 순간 최소화)
+      for (let q = 0; q < 4; q++) c.r[q] += (tr[q] - c.r[q]) * k;
+      if (Math.abs(c.fitW - tr[2]) > 4) { c.fitW = tr[2]; fitCardMsg(c.el.querySelector('.mm'), c.it.message || '', tr[2]); }
+      const ap = smooth(.55, 1.35, age), lv = c.leaving ? smooth(0, .8, (now - c.leaving) / 1000) : 0;
+      // 칸 안에서만 숨 쉬듯: 밝기·크기가 창마다 다른 주기로 오르내림 (서로 겹치지 않음)
+      const cyc = .5 + .5 * Math.sin(t * .5 + c.ph) * Math.cos(t * .21 + c.ph2), d = 1 + (cyc - 1) * smooth(.5, 3.5, age);
+      const sc = (.94 + .06 * d) * (.3 + .7 * ap) * (1 - .75 * lv);
+      const el = c.el.style;
+      el.left = c.r[0].toFixed(1) + 'px'; el.top = c.r[1].toFixed(1) + 'px'; el.width = c.r[2].toFixed(1) + 'px'; el.height = c.r[3].toFixed(1) + 'px';
+      el.transform = `scale(${sc.toFixed(4)})`; el.opacity = (ap * (1 - lv)).toFixed(3);
+      el.filter = `brightness(${(.8 + .2 * d).toFixed(3)})`; el.borderRadius = (44 + (1 - ap) * 300).toFixed(0) + 'px';
     });
-    [...p.cards].sort((a, b) => depth.get(a) - depth.get(b)).forEach((c, r) => { c.el.style.zIndex = 10 + r; });
-    for (const c of p.cards) {
-      c.el.style.transform = `translate(${c.x.toFixed(1)}px, ${c.y.toFixed(1)}px) rotate(${c.rot.toFixed(2)}deg) scale(${c.s.toFixed(4)})`;
-      c.el.style.opacity = c.op.toFixed(3); c.el.style.filter = `brightness(${c.br.toFixed(3)})`; c.el.style.borderRadius = c.rad.toFixed(0) + 'px';
-    }
   }
   requestAnimationFrame(cardsTick);
 })(performance.now());
