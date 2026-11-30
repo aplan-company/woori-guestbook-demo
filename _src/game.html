@@ -187,6 +187,18 @@
   .ci { height:46px; } .ci.sac { height:50px; }
   .sep { width:2px; height:46px; background:var(--ink); opacity:.22; }
   .panel.live:not(.out) .sep { background:#fff; opacity:.5; }
+  /* ===== 동시 송출: 한 벽에 여러 창이 떠다니며 앞뒤 레이어가 계속 바뀜 ===== */
+  .cards { position:absolute; inset:0; z-index:4; pointer-events:none; }
+  .mc { position:absolute; left:0; top:0; width:820px; height:1300px; margin:-650px 0 0 -410px; border-radius:64px; overflow:hidden; background:#0a1a33;
+    box-shadow:0 40px 90px rgba(3,14,44,.45); will-change:transform, filter, opacity; transform-origin:50% 50%; opacity:0; }
+  .mc video, .mc img { position:absolute; inset:0; width:100%; height:100%; object-fit:cover; transform:scaleX(-1); }
+  .mc img { display:none; } .mc.photo img { display:block; animation: kb 11s ease-out forwards; } .mc.photo video { display:none; }
+  .mc .shade { position:absolute; left:0; right:0; bottom:0; height:46%; background:linear-gradient(rgba(6,20,48,0), rgba(6,20,48,.82) 72%); }
+  .mc .mm { position:absolute; left:40px; right:40px; bottom:70px; font-family:"NanumPen",cursive; color:#fff; line-height:1; text-align:center; word-break:keep-all;
+    text-shadow:0 0 6px rgba(255,255,255,.6), 0 0 30px rgba(57,184,255,.9), 0 6px 24px rgba(0,0,0,.45); opacity:0; transform:translateY(30px); transition:opacity .8s .9s, transform .9s .9s var(--spring); }
+  .mc.shown .mm { opacity:1; transform:none; }
+  .panel.multi .idle { opacity:0; transform:translateY(40px); pointer-events:none; }
+  .panel.multi .dot2 { opacity:0; }
   #hud { position:fixed; left:10px; bottom:8px; color:#7fa; font:12px/1.4 monospace; background:#000a; padding:6px 10px; display:none; white-space:pre; z-index:9; }
 </style>
 </head>
@@ -287,6 +299,7 @@ const panels = SIDES.map((side, idx) => {
       </div>
     </div>
     <div class="msg"><div class="w"></div></div>
+    <div class="cards"></div>
     <div class="brand">
       <div class="slogan">2027 새해, 우리는 해</div>
       <div class="cobrand"><img class="ci b" src="assets/ci_blue.png" alt="우리금융그룹"><img class="ci w" src="assets/ci_white.png" alt=""><i class="sep"></i><img class="ci b sac" src="assets/sac_color.png" alt="예술의전당"><img class="ci w sac" src="assets/sac_white.png" alt=""></div>
@@ -294,7 +307,7 @@ const panels = SIDES.map((side, idx) => {
   </div>`;
   stage.appendChild(el);
   const p = { side, el, img: el.querySelector('.frame img'), video: el.querySelector('video'), msg: el.querySelector('.msg .w'), idle: el.querySelector('.idle'), busy: false, item: null, form: idx, softT: 0,
-    scenes: [...el.querySelectorAll('.scene')], sc: idx - 1, scT: 0 };
+    scenes: [...el.querySelectorAll('.scene')], sc: idx - 1, scT: 0, cards: [], cardsEl: el.querySelector('.cards'), lastSpawn: 0 };
   el.querySelectorAll('.sp').forEach(t => splitChars(t));
   return p;
 });
@@ -319,7 +332,7 @@ function showScene(p, i) {
   if (S0.id === 'frame') p.el.querySelector('.etaT').textContent = pickInvite();
   setForm(p, S0.form[idx % 2]);
   p.scenes.forEach(el => { const on = el.dataset.s === S0.id; el.classList.toggle('on', on); el.classList.remove('in'); if (on) { void el.offsetWidth; el.classList.add('in'); } });
-  clearTimeout(p.scT); p.scT = setTimeout(() => { if (!p.busy) showScene(p, p.sc + 1); }, S0.ms);
+  clearTimeout(p.scT); p.scT = setTimeout(() => { if (!p.busy && !p.cards.length) showScene(p, p.sc + 1); }, S0.ms);
 }
 function replayIdleText(p) { showScene(p, p.sc + 1); } // 송출이 끝나면 다음 장면부터 이어서
 // 시계 · 남은 시간 (기본: 2027-01-01 00:00 KST, 테스트는 ?target=2026-11-18T16:00:00+09:00)
@@ -454,16 +467,124 @@ async function preload() {
   }
 }
 
+// 동시 송출 설정 (검수 콘솔 「동시 송출」): '1' 기본 · '2'~'4' 벽마다 최대 N개 · 'auto' 대기 인원에 따라 1~4개
+let multiMode = '1';
+function wallCap() {
+  if (multiMode === 'auto') { const b = queue.length + pendingList.length; return b <= 1 ? 1 : b <= 3 ? 2 : b <= 6 ? 3 : 4; }
+  return Math.max(1, Math.min(4, +multiMode || 1));
+}
+const SPAWN_GAP = 1400; // 한 벽에 창이 연달아 열릴 때 최소 간격 (한꺼번에 튀어나오지 않게)
+let spawnT = 0;
 function schedule() {
   if (paused) return;
-  for (const p of panels) {
-    if (p.busy) continue;
+  const cap = wallCap(), now = performance.now();
+  for (;;) {
     const it = queue.find(x => ready.has(x.id));
     if (!it) return;
-    queue.splice(queue.indexOf(it), 1);
-    play(p, it);
+    if (cap === 1) { // 기본: 벽마다 한 명씩 크게
+      const p = panels.find(p => !p.busy && !p.cards.length); if (!p) return;
+      queue.splice(queue.indexOf(it), 1); play(p, it); continue;
+    }
+    const cands = panels.filter(p => !p.busy && p.cards.length < cap);
+    if (!cands.length) return;
+    cands.sort((a, b) => a.cards.length - b.cards.length || a.lastSpawn - b.lastSpawn);
+    const p = cands[0], wait = p.lastSpawn + SPAWN_GAP - now;
+    if (wait > 0) { clearTimeout(spawnT); spawnT = setTimeout(schedule, wait + 20); return; }
+    queue.splice(queue.indexOf(it), 1); spawnCard(p, it);
   }
 }
+
+// ===== 동시 송출 창 =====
+const SLOTS = { // 창 개수별 기본 자리(중심 좌표)와 크기 — 실제 위치는 천천히 떠다님
+  1: { s: .98, a: [[540, 880]] },
+  2: { s: .64, a: [[390, 650], [690, 1130]] },
+  3: { s: .54, a: [[320, 560], [760, 810], [420, 1240]] },
+  4: { s: .48, a: [[310, 520], [770, 610], [330, 1160], [760, 1260]] },
+};
+function fitCardMsg(el, text) {
+  el.textContent = text || ''; if (!text) return;
+  let size = 130; el.style.fontSize = size + 'px';
+  while (size > 64 && (el.scrollWidth > 740 || el.offsetHeight > size * 2 + 6)) { size -= 6; el.style.fontSize = size + 'px'; }
+}
+function spawnCard(p, it) {
+  clearTimeout(p.scT);
+  if (!p.cards.length) { p.el.classList.add('multi'); setForm(p, 'full'); }
+  const el = document.createElement('div'); el.className = 'mc';
+  el.innerHTML = '<video muted playsinline></video><img alt=""><div class="shade"></div><div class="mm"></div>';
+  p.cardsEl.append(el);
+  const now = performance.now(), last = p.cards[p.cards.length - 1];
+  const c = { el, it, born: now, leaving: 0, ph: Math.random() * 6.28, ph2: Math.random() * 6.28, ph3: Math.random() * 6.28,
+    x: last ? last.x : 540, y: last ? last.y + 200 : 900 };
+  fitCardMsg(el.querySelector('.mm'), it.message || '');
+  const url = ready.get(it.id); ready.delete(it.id);
+  const video = el.querySelector('video'), img = el.querySelector('img');
+  const isPhoto = String(it.mime || '').startsWith('image');
+  let guard, count = 0, done = false;
+  const show = () => { el.classList.add('shown'); setTimeout(() => cardBurst(p, c), 500); };
+  const finish = () => {
+    if (done) return; done = true; clearTimeout(guard);
+    c.leaving = performance.now();
+    Relay.setStatus(it.id, 'played', p.side).catch(() => {}); // → 중간지점에서 즉시 파기
+    played++; lights++; try { localStorage.setItem(LS_KEY, lights); } catch (e) {}
+    setTimeout(() => {
+      el.remove(); video.removeAttribute('src'); video.load(); img.removeAttribute('src'); URL.revokeObjectURL(url);
+      p.cards.splice(p.cards.indexOf(c), 1);
+      if (!p.cards.length) { p.el.classList.remove('multi'); replayIdleText(p); }
+      schedule();
+    }, 1000);
+  };
+  if (isPhoto) {
+    el.classList.add('photo'); img.onload = () => { show(); clearTimeout(guard); guard = setTimeout(finish, PHOTO_MS); };
+    img.onerror = finish; img.src = url; guard = setTimeout(finish, PHOTO_MS + 5000);
+  } else {
+    video.src = url; const start = () => video.play().catch(() => {});
+    video.onloadeddata = () => { show(); start(); };
+    video.onended = () => { count++; if (count < LOOPS) { video.currentTime = 0; start(); } else finish(); };
+    guard = setTimeout(finish, 15000 * LOOPS);
+  }
+  c.finish = finish;
+  p.cards.push(c); p.lastSpawn = now;
+  Relay.setStatus(it.id, 'playing', p.side).catch(() => {});
+  preload();
+}
+function cardBurst(p, c) {
+  const i = panels.indexOf(p), ox = i * PANEL_W;
+  for (let k = 0; k < 60; k++) { const a = Math.random() * 6.28, sp = (Math.random() * 6 + 2) * S;
+    sparks.push({ x: ox + c.x * S, y: c.y * S, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, life: 1, r: (Math.random() * 4 + 2) * S, c: Math.random() < .5 ? '22,115,255' : '57,184,255' }); }
+}
+const smooth = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
+let lastCT = performance.now();
+(function cardsTick(now) {
+  const dt = Math.min(.05, (now - lastCT) / 1000), t = now / 1000; lastCT = now;
+  for (const p of panels) {
+    if (!p.cards.length) continue;
+    const live = p.cards.filter(c => !c.leaving), n = Math.max(1, Math.min(4, live.length)), L = SLOTS[n];
+    const depth = new Map();
+    p.cards.forEach(c => {
+      const age = (now - c.born) / 1000;
+      // 깊이: 창마다 다른 주기로 앞뒤를 오가며, 막 도착한 창은 3초간 맨 앞
+      const cyc = .5 + .5 * Math.sin(t * .42 + c.ph) * Math.cos(t * .17 + c.ph2);
+      const d = c.leaving ? 0 : 1 + (cyc - 1) * smooth(0, 3.2, age);
+      depth.set(c, d);
+      const slot = live.indexOf(c);
+      if (slot >= 0) { // 자리로 천천히 흘러감 + 떠다님
+        const [ax, ay] = L.a[slot];
+        const tx = ax + 46 * Math.sin(t * .23 + c.ph) + 18 * Math.sin(t * .61 + c.ph3), ty = ay + 40 * Math.sin(t * .19 + c.ph2) + 14 * Math.cos(t * .53 + c.ph);
+        const k = Math.min(1, dt * 1.6); c.x += (tx - c.x) * k; c.y += (ty - c.y) * k;
+      }
+      const ap = smooth(0, .9, age), lv = c.leaving ? smooth(0, .9, (now - c.leaving) / 1000) : 0;
+      c.s = L.s * (.9 + .16 * d) * (.35 + .65 * ap) * (1 - .7 * lv);
+      c.rot = 2.4 * Math.sin(t * .3 + c.ph3) * (1 - lv);
+      c.op = ap * (1 - lv); c.br = .68 + .32 * d; c.rad = 64 + (1 - ap) * 340;
+    });
+    [...p.cards].sort((a, b) => depth.get(a) - depth.get(b)).forEach((c, r) => { c.el.style.zIndex = 10 + r; });
+    for (const c of p.cards) {
+      c.el.style.transform = `translate(${c.x.toFixed(1)}px, ${c.y.toFixed(1)}px) rotate(${c.rot.toFixed(2)}deg) scale(${c.s.toFixed(4)})`;
+      c.el.style.opacity = c.op.toFixed(3); c.el.style.filter = `brightness(${c.br.toFixed(3)})`; c.el.style.borderRadius = c.rad.toFixed(0) + 'px';
+    }
+  }
+  requestAnimationFrame(cardsTick);
+})(performance.now());
 
 function play(p, it) {
   p.busy = true; p.item = it; clearTimeout(p.scT);
@@ -517,11 +638,12 @@ addEventListener('keydown', e => {
   if (k === 'r' && e.shiftKey) { lights = 0; try { localStorage.setItem(LS_KEY, 0); } catch (err) {} renderLights(false); } // Shift+R: 모인 빛 초기화
 });
 setInterval(() => {
-  hud.textContent = `mode: ${Relay.mode}${paused ? '  [일시정지]' : ''}  lights: ${lights} (Shift+R 초기화)\nreview: ${reviewOff ? 'OFF(바로 송출)' : 'ON'}  queue: ${queue.length}  pending: ${pendingList.length}  ready: ${ready.size}  played: ${played}\n` +
-    panels.map(p => `${p.side}: ${p.item ? '#' + p.item.id : '-'}`).join('  ') + (lastErr ? `\nerr: ${lastErr}` : '');
+  hud.textContent = `mode: ${Relay.mode}${paused ? '  [일시정지]' : ''}  multi: ${multiMode}(cap ${wallCap()})  lights: ${lights} (Shift+R 초기화)\nreview: ${reviewOff ? 'OFF(바로 송출)' : 'ON'}  queue: ${queue.length}  pending: ${pendingList.length}  ready: ${ready.size}  played: ${played}\n` +
+    panels.map(p => `${p.side}: ${p.item ? '#' + p.item.id : p.cards.length ? p.cards.length + '창' : '-'}`).join('  ') + (lastErr ? `\nerr: ${lastErr}` : '');
 }, 500);
 
-function applyReview(c) { const was = reviewOff; reviewOff = (c && c.review_mode) === 'off'; if (reviewOff && !was) poll(); checkReload(c); }
+function applyReview(c) { const was = reviewOff; reviewOff = (c && c.review_mode) === 'off'; if (reviewOff && !was) poll(); applyMulti(c); checkReload(c); }
+function applyMulti(c) { const v = String((c && c.wall_multi) || '1'); if (v !== multiMode) { multiMode = v; schedule(); } }
 // 검수 콘솔의 「송출 화면 새로고침」: wall_reload 값이 바뀌면 재생 중이던 항목을 마무리(파기)하고 새로고침
 let reloadMark, reloading = false;
 async function checkReload(c) {
@@ -529,7 +651,8 @@ async function checkReload(c) {
   if (reloadMark === undefined) { reloadMark = m; return; }
   if (!m || m === reloadMark || reloading) return;
   reloading = true;
-  await Promise.all(panels.filter(p => p.item).map(p => Relay.setStatus(p.item.id, 'played', p.side).catch(() => {})));
+  await Promise.all([...panels.filter(p => p.item).map(p => Relay.setStatus(p.item.id, 'played', p.side).catch(() => {})),
+    ...panels.flatMap(p => p.cards.map(c => Relay.setStatus(c.it.id, 'played', p.side).catch(() => {})))]);
   location.reload();
 }
 Relay.getConfig && Relay.getConfig().then(applyReview).catch(() => {});
