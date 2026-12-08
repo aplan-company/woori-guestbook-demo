@@ -218,7 +218,16 @@ const SB_KEY = 'sb_publishable_5tBAE0E6yw9PGkGmeXj0Yw_LMEVIMPw';  // 공개용(p
 // 우선순위: ?api=(Apps Script) → Supabase(SB_URL·SB_KEY 설정 시) → 로컬 데모(localhost 또는 ?local)
 const QS = new URLSearchParams(location.search);
 const API = QS.get('api') || ENDPOINT;
-const STAFF_KEY = QS.get('key') || '';   // 콘솔·송출 PC 전용 (승인·반려·송출 권한)
+// 스태프 키: 콘솔·송출 PC 전용 (승인·반려·송출 권한). 키가 없거나 틀리면 화면에 입력창이 뜨고, 입력한 키는 이 브라우저에 저장됨
+// 우선순위: 주소의 ?key= → 이 PC에 저장해 둔 키(입력창) → 아래 기본 키(STAFF_KEY_DEFAULT)
+const STAFF_KEY_DEFAULT = ''; // ← 스태프 키를 여기 넣으면 ?key 없이 콘솔·외벽이 바로 동작 (Supabase SQL: select v from app_secret where k='staff_key')
+const STAFF_KEY_LS = 'woori-gb-staff-key';
+const STAFF_KEY = (() => {
+  const q = (QS.get('key') || '').trim();
+  if (q && q !== '스태프키') { try { localStorage.setItem(STAFF_KEY_LS, q); } catch (e) {} return q; }
+  try { const saved = localStorage.getItem(STAFF_KEY_LS); if (saved) return saved; } catch (e) {}
+  return STAFF_KEY_DEFAULT;
+})();
 const LOCAL_OK = QS.has('local') || location.protocol === 'file:' || ['localhost', '127.0.0.1'].includes(location.hostname);
 const USE_SB = !API && !QS.has('local') && typeof SB_URL !== 'undefined' && SB_URL && SB_KEY && window.supabase;
 const Relay = API ? gasRelay(API) : USE_SB ? supabaseRelay(SB_URL, SB_KEY, STAFF_KEY) : (LOCAL_OK ? localRelay() : null);
@@ -262,7 +271,11 @@ function supabaseRelay(url, key, staffKey) {
   const paths = new Map(); // id → 저장소 경로 (목록 조회 때 기억)
   const toItem = (r) => ({ id: r.id, createdAt: Date.parse(r.created_at), status: r.status, mime: r.mime,
     message: r.message || '', side: r.side || '' });
-  const fail = (e, fallback) => { throw new Error((e && e.message) || fallback || '요청 실패'); };
+  const fail = (e, fallback) => {
+    const msg = (e && e.message) || fallback || '요청 실패';
+    if (msg === 'unauthorized' && typeof gbStaffGate === 'function' && gbStaffGate.enabled) gbStaffGate(true); // 키가 틀리면 입력창
+    throw new Error(msg);
+  };
   return {
     mode: 'supabase',
     async upload(blob, mime, message) {
@@ -435,6 +448,51 @@ function blobToBase64(blob) {
     fr.onload = () => res(String(fr.result).split(',')[1]);
     fr.onerror = () => rej(fr.error);
     fr.readAsDataURL(blob);
+  });
+}
+
+// ===== 스태프 키 입력창 (콘솔·송출 PC) =====
+// 키가 없거나 틀리면(unauthorized) 화면에 입력창을 띄우고, 맞는 키를 받으면 이 브라우저에 저장한 뒤 새로고침
+// 키 확인은 없는 id로 staff_set_status를 불러서 판단: 'unauthorized'면 틀린 키, 그 밖의 오류(없음)면 맞는 키 — 데이터는 바뀌지 않음
+async function gbCheckStaffKey(k) {
+  if (!USE_SB) return true;
+  const sb = gbCheckStaffKey.sb || (gbCheckStaffKey.sb = window.supabase.createClient(SB_URL, SB_KEY, { auth: { persistSession: false, storageKey: 'gb-keycheck' } }));
+  const { error } = await sb.rpc('staff_set_status', { p_key: k, p_id: '__keycheck__', p_status: 'pending', p_side: '' });
+  return !(error && error.message === 'unauthorized');
+}
+async function gbStaffGate(force) {
+  gbStaffGate.enabled = true;
+  if (!USE_SB || document.getElementById('gbKeyGate')) return;
+  if (!force && STAFF_KEY && await gbCheckStaffKey(STAFF_KEY).catch(() => true)) {
+    if (QS.has('key')) { const u = new URL(location.href); u.searchParams.delete('key'); history.replaceState(null, '', u); } // 주소창에서 키 숨김
+    return;
+  }
+  // 저장해 둔 키가 틀렸는데 기본 키가 따로 있으면, 저장 키를 지우고 기본 키로 다시 열기
+  if (!QS.has('key') && STAFF_KEY && STAFF_KEY !== STAFF_KEY_DEFAULT && STAFF_KEY_DEFAULT) {
+    try { localStorage.removeItem(STAFF_KEY_LS); } catch (e) {} location.reload(); return;
+  }
+  const g = document.createElement('div'); g.id = 'gbKeyGate';
+  g.style.cssText = 'position:fixed;inset:0;z-index:99999;display:grid;place-items:center;background:rgba(10,26,51,.72);backdrop-filter:blur(6px);font-family:-apple-system,"Malgun Gothic",sans-serif';
+  g.innerHTML = `<form style="background:#fff;border-radius:20px;padding:32px 36px;width:min(420px,90vw);box-shadow:0 30px 80px rgba(0,0,0,.35);text-align:center">
+    <div style="font-size:22px;font-weight:800;color:#0a1a33;margin-bottom:8px">스태프 키 입력</div>
+    <div style="font-size:14px;color:#5a6b80;line-height:1.5;margin-bottom:18px">승인·반려·송출에 필요한 키예요.<br>한 번 입력하면 이 PC에 저장돼요.</div>
+    <input name="k" autocomplete="off" spellcheck="false" placeholder="스태프 키" style="width:100%;box-sizing:border-box;font-size:18px;padding:12px 14px;border:2px solid #cfe0f5;border-radius:12px;outline:none;text-align:center;letter-spacing:.05em">
+    <div data-msg style="min-height:20px;font-size:13px;color:#e5484d;margin:10px 0 6px"></div>
+    <button style="width:100%;font-size:17px;font-weight:700;color:#fff;border:0;border-radius:999px;padding:13px;background:linear-gradient(90deg,#5aaefb,#3b74f2);cursor:pointer">확인</button>
+  </form>`;
+  document.body.appendChild(g);
+  const f = g.querySelector('form'), inp = f.k, msg = g.querySelector('[data-msg]');
+  if (force || STAFF_KEY) msg.textContent = STAFF_KEY ? '저장된 키가 맞지 않아요. 다시 입력해 주세요.' : '';
+  inp.addEventListener('keydown', e => e.stopPropagation()); // 화면 단축키(A·R·F 등)가 입력을 가로채지 않게
+  setTimeout(() => inp.focus(), 50);
+  f.addEventListener('submit', async e => {
+    e.preventDefault();
+    const k = inp.value.trim(); if (!k) return;
+    msg.style.color = '#5a6b80'; msg.textContent = '확인 중…';
+    let ok = false; try { ok = await gbCheckStaffKey(k); } catch (err) { msg.style.color = '#e5484d'; msg.textContent = '서버에 연결할 수 없어요: ' + err.message; return; }
+    if (!ok) { msg.style.color = '#e5484d'; msg.textContent = '키가 맞지 않아요.'; inp.select(); return; }
+    try { localStorage.setItem(STAFF_KEY_LS, k); } catch (err) {}
+    const u = new URL(location.href); u.searchParams.delete('key'); location.replace(u); // 저장한 키로 다시 열기
   });
 }
 
@@ -873,6 +931,7 @@ Relay.getConfig && Relay.getConfig().then(applyReview).catch(() => {});
 Relay.subscribeConfig && Relay.subscribeConfig(applyReview);
 setInterval(() => Relay.getConfig && Relay.getConfig().then(applyReview).catch(() => {}), 15000);
 
+gbStaffGate(); // 스태프 키가 없거나 틀리면 입력창
 document.fonts && document.fonts.load('100px NanumPen'); // 손글씨 폰트 미리 받기
 poll();
 const live = Relay.subscribe ? Relay.subscribe(poll) : false; // 실시간 알림 지원 시 즉시 반영

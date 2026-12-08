@@ -196,6 +196,7 @@ document.addEventListener('keydown', e => {
   if (e.key === 'r' || e.key === 'R') decide(first, 'rejected');
 });
 
+gbStaffGate(); // 스태프 키가 없거나 틀리면 입력창
 // ---- 검수 모드 (ON: 승인 후 송출 · OFF: 접수 즉시 송출)
 let reviewOff = false;
 const autoOk = new Set();
@@ -212,7 +213,7 @@ document.getElementById('rswitch').onclick = async () => {
   if (next === 'off' && !confirmOff()) return;
   try { await Relay.setConfig('review_mode', next); renderReview({ review_mode: next });
     toast(next === 'off' ? '검수 없이 바로 송출해요 (대기 중이던 항목도 승인됨)' : '검수를 다시 시작해요'); }
-  catch (e) { toast('전환 실패: ' + e.message + (STAFF_KEY ? '' : ' (주소에 ?key= 필요)')); }
+  catch (e) { toast('전환 실패: ' + e.message + (STAFF_KEY ? '' : ' (스태프 키 필요)')); }
 };
 // 실수로 끄지 않도록 2초 안에 한 번 더 눌러야 OFF
 function confirmOff() {
@@ -234,7 +235,7 @@ function confirmOff() {
       await Relay.setConfig('wall_reload', String(Date.now()));
       b.classList.add('spin'); setTimeout(() => b.classList.remove('spin'), 700);
       toast('외벽 송출 화면을 새로고침했어요');
-    } catch (e) { toast('새로고침 실패: ' + e.message + (STAFF_KEY ? '' : ' (주소에 ?key= 필요)')); }
+    } catch (e) { toast('새로고침 실패: ' + e.message + (STAFF_KEY ? '' : ' (스태프 키 필요)')); }
   };
 })();
 
@@ -250,7 +251,7 @@ document.getElementById('mswitch').onclick = async () => {
   const next = capMode === 'photo' ? 'both' : 'photo';
   try { await Relay.setConfig('capture_mode', next); renderMode({ capture_mode: next });
     toast(next === 'photo' ? '모든 폰이 사진 모드로만 촬영해요' : '영상·사진 모두 촬영할 수 있어요'); }
-  catch (e) { toast('전환 실패: ' + e.message + (STAFF_KEY ? '' : ' (주소에 ?key= 필요)')); }
+  catch (e) { toast('전환 실패: ' + e.message + (STAFF_KEY ? '' : ' (스태프 키 필요)')); }
 };
 // ---- 동시 송출: 벽마다 동시에 띄울 창 수 (1 · 2 · 3 · 4 · 자동)
 let multiV = '1';
@@ -262,7 +263,7 @@ document.querySelectorAll('#multiSeg > button[data-v]').forEach(b => b.onclick =
   const v = b.dataset.v; if (v === multiV) return;
   try { await Relay.setConfig('wall_multi', v); renderMulti({ wall_multi: v });
     toast(v === '1' ? '벽마다 한 명씩 크게 송출해요' : v === 'auto' ? '대기 인원에 따라 벽마다 1~4개를 자동으로 함께 띄워요' : `벽마다 최대 ${v}개를 함께 띄워요`); }
-  catch (e) { toast('전환 실패: ' + e.message + (STAFF_KEY ? '' : ' (주소에 ?key= 필요)')); }
+  catch (e) { toast('전환 실패: ' + e.message + (STAFF_KEY ? '' : ' (스태프 키 필요)')); }
 });
 // ---- 창 배치 후보 (개수별)
 let laySel = gbLayoutSel({});
@@ -276,7 +277,7 @@ function renderLayout(cfg) {
       b.innerHTML = '<div class="lt">' + L.a.map(([x, y, w, h]) => `<i style="left:${x / 10.8}%;top:${y / 19.2}%;width:${w / 10.8}%;height:${h / 19.2}%"></i>`).join('') + `</div>${L.name}`;
       b.onclick = async (e) => { e.stopPropagation(); if (laySel[n] === k) return; const next = { ...laySel, [n]: k };
         try { await Relay.setConfig('wall_layout', JSON.stringify(next)); renderLayout({ wall_layout: JSON.stringify(next) }); toast(`창 ${n}개일 때: ${L.name}`); }
-        catch (err) { toast('전환 실패: ' + err.message + (STAFF_KEY ? '' : ' (주소에 ?key= 필요)')); } };
+        catch (err) { toast('전환 실패: ' + err.message + (STAFF_KEY ? '' : ' (스태프 키 필요)')); } };
       row.append(b);
     }
     box.append(row);

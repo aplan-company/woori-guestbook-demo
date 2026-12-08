@@ -649,6 +649,7 @@ Relay.getConfig && Relay.getConfig().then(applyReview).catch(() => {});
 Relay.subscribeConfig && Relay.subscribeConfig(applyReview);
 setInterval(() => Relay.getConfig && Relay.getConfig().then(applyReview).catch(() => {}), 15000);
 
+gbStaffGate(); // 스태프 키가 없거나 틀리면 입력창
 document.fonts && document.fonts.load('100px NanumPen'); // 손글씨 폰트 미리 받기
 poll();
 const live = Relay.subscribe ? Relay.subscribe(poll) : false; // 실시간 알림 지원 시 즉시 반영
