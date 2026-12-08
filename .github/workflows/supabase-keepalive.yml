@@ -1,0 +1,27 @@
+# Supabase 무료 플랜은 7일 동안 요청이 없으면 프로젝트를 자동으로 일시정지합니다.
+# 일시정지되면 관객 폰에서 "전송 실패 / Load failed"가 뜹니다.
+# 이 워크플로가 2일마다 공개 설정 테이블(app_config)을 한 번 읽어서 정지를 막습니다.
+name: Supabase keep-alive
+
+on:
+  schedule:
+    - cron: '17 3 */2 * *'   # 2일마다 12:17 (KST)
+  workflow_dispatch:
+
+jobs:
+  ping:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Ping Supabase
+        env:
+          SB_URL: https://jmsnadveqmduzprrevlb.supabase.co
+          SB_KEY: sb_publishable_5tBAE0E6yw9PGkGmeXj0Yw_LMEVIMPw   # mobile.html에 있는 공개용 키
+        run: |
+          code=$(curl -s -o /dev/null -w '%{http_code}' --max-time 30 \
+            "$SB_URL/rest/v1/app_config?select=k&limit=1" \
+            -H "apikey: $SB_KEY" -H "Authorization: Bearer $SB_KEY")
+          echo "HTTP $code"
+          if [ "$code" != "200" ]; then
+            echo "::error::Supabase 응답 이상(HTTP $code). 프로젝트가 일시정지됐는지 대시보드에서 확인하세요."
+            exit 1
+          fi
