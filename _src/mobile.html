@@ -898,8 +898,9 @@ function watch(id) {
       if (s.status === 'pending') { if (reviewOff) setWait('scan', '송출 준비 중이에요', '곧 외벽 송출 순서를 알려드려요.'); else setWait('scan', '검수 중이에요', '검수가 끝나면 외벽 송출 순서를 알려드려요.'); }
       else if (s.status === 'approved') setWait('float', `송출 대기 ${s.position}번째`, `예상 약 ${Math.max(1, Math.ceil(s.position * 20 / 2 / 60))}분 후 서예박물관 외벽에 나와요.`);
       else if (s.status === 'playing') setWait('dot', '지금 외벽에 빛나고 있어요', `서예박물관 ${sideTxt} 벽을 봐주세요`);
-      // 승인된 뒤(송출 대기·송출 중)부터는 외벽에서 내려가기를 기다리지 않고 바로 새로 참여할 수 있음
-      if (s.status === 'approved' || s.status === 'playing') $('b-again').style.display = 'block';
+      // 승인되면(송출 대기·송출 중) 바로 「간직할까요?(사진·영상 저장)」 → 저장하거나 넘기면 곧바로 「새로 참여하기」
+      // 외벽에서 내려가기를 기다리지 않음. 저장할 게 없으면(새로고침 등) 바로 새로 참여 버튼
+      if (s.status === 'approved' || s.status === 'playing') { if (recBlob && !keep.asked) setTimeout(keepAsk, 1200); else if (!recBlob || keep.done || keep.no) $('b-again').style.display = 'block'; }
       else if (s.status === 'played') { done('당신의 빛이 더해졌어요', '새해 복 많이 받으세요! 송출을 마친 영상은 바로 파기되었어요.', 'heart'); }
       else if (s.status === 'rejected') { done('송출되지 않았어요', '검수 기준에 맞지 않아 영상이 파기되었어요. 다시 참여해 주세요.'); }
     } catch (e) {
@@ -936,7 +937,7 @@ function setWait(icon, state, desc) {
     return;
   }
   document.body.dataset.wait = w;
-  if (w === 'dot' && changed) setTimeout(() => { if (document.body.dataset.wait === 'dot') keepAsk(); }, 2200);
+  if (w === 'dot' && changed) setTimeout(() => { if (document.body.dataset.wait === 'dot') keepAsk(); }, 2200); // (승인 때 이미 물어봤으면 다시 묻지 않음)
   if (w === 'float') bitsStart(); else bitsGather();
   setWaitText(state, desc);
   if (changed && document.body.dataset.scene === 's-wait') sceneFx();
@@ -1033,7 +1034,7 @@ function keepAsk() {
   $('keepAsk').classList.add('on');
   keepDraw(null, 0).then(() => {}); // 미리보기 한 장
 }
-$('b-keepNo').onclick = () => { $('keepAsk').classList.remove('on'); if (document.body.dataset.wait === 'done' && !keep.done) $('b-keepAgain').style.display = 'block'; };
+$('b-keepNo').onclick = () => { keep.no = true; $('keepAsk').classList.remove('on'); $('b-again').style.display = 'block'; if (!keep.done) $('b-keepAgain').style.display = 'block'; };
 $('b-keepAgain').onclick = () => { $('b-keepAgain').style.display = 'none'; $('keepAsk').classList.add('on'); };
 $('b-keepYes').onclick = async () => {
   if (keep.busy) return;
@@ -1052,7 +1053,7 @@ async function keepSave() {
   const a = document.createElement('a'); a.href = URL.createObjectURL(keep.blob); a.download = keep.name; document.body.append(a); a.click(); a.remove();
   keepFinish();
 }
-function keepFinish() { keep.done = true; $('b-keepAgain').style.display = 'none'; $('b-keepYes').textContent = '저장했어요'; setTimeout(() => $('keepAsk').classList.remove('on'), 900); }
+function keepFinish() { keep.done = true; $('b-keepAgain').style.display = 'none'; $('b-again').style.display = 'block'; $('b-keepYes').textContent = '저장했어요'; setTimeout(() => $('keepAsk').classList.remove('on'), 900); }
 let keepAssets;
 async function keepAssetsLoad() {
   if (!keepAssets) keepAssets = Promise.all([loadImg('assets/ci_white.png'), loadImg('assets/sac_white.png'), document.fonts ? document.fonts.load('700 40px Wooridaum').catch(() => {}) : 0]);
