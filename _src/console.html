@@ -31,6 +31,7 @@
   .card.ok-out { transform:translateY(-40px) scale(.9); opacity:0; }
   .card.no-out { transform:scale(.8) rotate(-4deg); opacity:0; }
   .card .media { width:100%; aspect-ratio:9/16; object-fit:cover; background:#0a1a33; display:block; transform:scaleX(-1); }
+  .card.rear .media, .ac.rear .th { transform:none; } /* 후면 카메라는 반전 없이 */
   .kind { position:absolute; right:12px; top:12px; z-index:2; font:700 10px/1 var(--mono); letter-spacing:.12em; color:#fff; background:rgba(10,26,51,.55); padding:6px 8px; border-radius:999px; backdrop-filter:blur(8px); }
   header > * { white-space:nowrap; flex-shrink:0; }
   @media (max-width:1820px) { header .help { display:none; } }
@@ -201,7 +202,7 @@ function showOff() {
 function addCard(p) {
   list.querySelector('.empty')?.remove();
   const el = document.createElement('div');
-  el.className = 'card';
+  el.className = 'card' + (p.rear ? ' rear' : '');
   const isPhoto = String(p.mime || '').startsWith('image');
   el.innerHTML = `${isPhoto ? '<img class="media" alt=""><span class="kind">PHOTO</span>' : '<video class="media" muted loop playsinline autoplay></video><span class="kind">VIDEO 5s</span>'}
     <div class="meta"><div class="msg"></div><div class="time">${new Date(p.createdAt).toLocaleTimeString('ko-KR')} · #${p.id}</div></div>
@@ -371,7 +372,7 @@ function renderAir(playing) {
   for (const x of playing) {
     let a = airCards.get(x.id);
     if (!a) {
-      const el = document.createElement('div'); el.className = 'ac';
+      const el = document.createElement('div'); el.className = 'ac' + (x.rear ? ' rear' : '');
       const isPhoto = String(x.mime || '').startsWith('image');
       el.innerHTML = `${isPhoto ? '<img class="th" alt="">' : '<video class="th" muted loop playsinline autoplay></video>'}
         <div class="bd"><div class="am"></div><div class="at"></div><div class="ab"><button class="pin"></button><button class="down">내리기</button></div></div>`;
