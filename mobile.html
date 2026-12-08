@@ -346,6 +346,13 @@
      아이폰은 카메라가 켜질 때 <video>를 원래 크기로 잠깐 그렸다가 맞추는(주춤) 문제가 있어서, 크기가 처음부터 고정된 캔버스로 보여 줌 */
   .win #live { opacity:0 !important; pointer-events:none; }
   #liveCv { position:absolute; inset:0; width:100%; height:100%; display:block; }
+  /* 카메라 크기를 찾는 동안 보여 주는 준비 화면 → 첫 장면이 그려지면 사라짐 */
+  .camWait { position:absolute; inset:0; z-index:1; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:18px; color:#fff; font-size:15px; font-weight:600;
+    background:radial-gradient(70% 50% at 50% 45%, #1b4fb8 0%, #0a1a33 75%); transition:opacity .35s ease-out; pointer-events:none; }
+  .camWait i { width:64px; height:64px; border-radius:50%; background:radial-gradient(circle at 35% 30%, #fff 0, #c9f4ff 30%, #39b8ff 70%, #1673ff 100%);
+    box-shadow:0 0 40px rgba(57,184,255,.6); animation: camBreath 1.4s ease-in-out infinite; }
+  @keyframes camBreath { 50% { transform:scale(.82); opacity:.75; } }
+  .win.camOn .camWait { opacity:0; }
   .ver { position:fixed; right:8px; bottom:calc(4px + env(safe-area-inset-bottom)); z-index:50; font:500 9px/1 ui-monospace,Menlo,monospace; color:rgba(128,140,160,.55); pointer-events:none; letter-spacing:.04em; }
   .win #review, .win #reviewImg { opacity:0; transition:opacity .25s ease-out; } .win #review.ready, .win #reviewImg.ready { opacity:1; }
   /* 후면 카메라는 거울처럼 뒤집지 않음 (글자·풍경이 실제 방향 그대로) */
@@ -408,7 +415,7 @@
 </style>
 </head>
 <body data-scene="s-intro" class="warping hold">
-<div class="ver">v1208-1610</div>
+<div class="ver">v1208-1611</div>
 <div id="warp" aria-hidden="true"><i class="wl ci" style="--k:0;--c:#1673ff;--r:40deg"></i><i class="wl sq" style="--k:1;--c:#39b8ff;--r:-50deg"></i><i class="wl ci" style="--k:2;--c:#8fe6ff;--r:35deg"></i><i class="wl sq" style="--k:3;--c:#0b5bd6;--r:-30deg"></i><i class="wl ci" style="--k:4;--c:#19c3ff;--r:60deg"></i><i class="wl sq" style="--k:5;--c:#bfefff;--r:-45deg"></i><i class="wp" style="--a:165deg;--d:1.04s"></i><i class="wp" style="--a:202deg;--d:0.72s"></i><i class="wp" style="--a:37deg;--d:0.90s"></i><i class="wp" style="--a:48deg;--d:0.40s"></i><i class="wp" style="--a:29deg;--d:1.00s"></i><i class="wp" style="--a:109deg;--d:0.04s"></i><i class="wp" style="--a:222deg;--d:0.46s"></i><i class="wp" style="--a:123deg;--d:0.10s"></i><i class="wp" style="--a:217deg;--d:0.07s"></i><i class="wp" style="--a:289deg;--d:0.14s"></i><i class="wp" style="--a:114deg;--d:0.69s"></i><i class="wp" style="--a:298deg;--d:1.04s"></i><i class="wp" style="--a:295deg;--d:0.64s"></i><i class="wp" style="--a:25deg;--d:1.07s"></i><i class="wp" style="--a:23deg;--d:0.61s"></i><i class="wp" style="--a:68deg;--d:0.32s"></i><i class="wp" style="--a:73deg;--d:0.59s"></i><i class="wp" style="--a:292deg;--d:0.34s"></i><i class="wp" style="--a:349deg;--d:0.20s"></i><i class="wp" style="--a:297deg;--d:0.63s"></i><i class="wp" style="--a:96deg;--d:0.41s"></i><i class="wp" style="--a:280deg;--d:0.78s"></i><i class="wp" style="--a:288deg;--d:0.07s"></i><i class="wp" style="--a:105deg;--d:0.55s"></i><i class="wp" style="--a:272deg;--d:0.47s"></i><i class="wp" style="--a:160deg;--d:0.51s"></i><i class="wp" style="--a:232deg;--d:0.40s"></i><i class="wp" style="--a:127deg;--d:0.87s"></i><div class="emblem"></div><div class="wtitle"><small>NEW YEAR COUNTDOWN</small>2027 새해, 우리는 해</div><div class="wflash"></div><div class="wskip">TAP TO SKIP</div></div>
 <div id="fx" aria-hidden="true">
   <div class="tunnel"><i style="--k:0"></i><i style="--k:1"></i><i style="--k:2"></i><i style="--k:3"></i><i style="--k:4"></i><i style="--k:5"></i></div>
@@ -502,7 +509,7 @@
 <!-- 3. 촬영 -->
 <section id="s-cam" class="screen">
   <div class="stage">
-    <div class="win"><video id="live" playsinline muted autoplay></video><canvas id="liveCv"></canvas>
+    <div class="win"><video id="live" playsinline muted autoplay></video><canvas id="liveCv"></canvas><div class="camWait"><i></i>카메라 준비 중…</div>
     <div class="glowB"></div>
     <div class="frame"></div></div>
     <div class="ovTop"></div>
@@ -1025,6 +1032,7 @@ function startLiveDraw() {
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     if (facing !== 'environment') ctx.setTransform(-1, 0, 0, 1, W, 0); // 전면은 거울처럼
     ctx.drawImage(v, (vw - sw) / 2, (vh - sh) / 2, sw, sh, 0, 0, W, H);
+    cv.parentNode.classList.add('camOn'); // 첫 장면이 그려졌으니 준비 화면 걷기
   };
   addEventListener('resize', () => { draw.resized = true; });
   draw();
@@ -1050,6 +1058,7 @@ $('b-flip').onclick = async () => {
   if ((recorder && recorder.state === 'recording') || busyShot) return;
   const next = facing === 'user' ? 'environment' : 'user', btn = $('b-flip');
   btn.classList.toggle('spin');
+  $('liveCv').parentNode.classList.remove('camOn'); $('live').srcObject = null; // 전환하는 동안 준비 화면
   try {
     if (stream) stream.getTracks().forEach(t => t.stop()); // 아이폰은 카메라를 하나씩만 열 수 있어서 먼저 끔
     stream = await navigator.mediaDevices.getUserMedia(camConstraints(next));

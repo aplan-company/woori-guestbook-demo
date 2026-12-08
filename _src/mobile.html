@@ -346,6 +346,13 @@
      아이폰은 카메라가 켜질 때 <video>를 원래 크기로 잠깐 그렸다가 맞추는(주춤) 문제가 있어서, 크기가 처음부터 고정된 캔버스로 보여 줌 */
   .win #live { opacity:0 !important; pointer-events:none; }
   #liveCv { position:absolute; inset:0; width:100%; height:100%; display:block; }
+  /* 카메라 크기를 찾는 동안 보여 주는 준비 화면 → 첫 장면이 그려지면 사라짐 */
+  .camWait { position:absolute; inset:0; z-index:1; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:18px; color:#fff; font-size:15px; font-weight:600;
+    background:radial-gradient(70% 50% at 50% 45%, #1b4fb8 0%, #0a1a33 75%); transition:opacity .35s ease-out; pointer-events:none; }
+  .camWait i { width:64px; height:64px; border-radius:50%; background:radial-gradient(circle at 35% 30%, #fff 0, #c9f4ff 30%, #39b8ff 70%, #1673ff 100%);
+    box-shadow:0 0 40px rgba(57,184,255,.6); animation: camBreath 1.4s ease-in-out infinite; }
+  @keyframes camBreath { 50% { transform:scale(.82); opacity:.75; } }
+  .win.camOn .camWait { opacity:0; }
   .ver { position:fixed; right:8px; bottom:calc(4px + env(safe-area-inset-bottom)); z-index:50; font:500 9px/1 ui-monospace,Menlo,monospace; color:rgba(128,140,160,.55); pointer-events:none; letter-spacing:.04em; }
   .win #review, .win #reviewImg { opacity:0; transition:opacity .25s ease-out; } .win #review.ready, .win #reviewImg.ready { opacity:1; }
   /* 후면 카메라는 거울처럼 뒤집지 않음 (글자·풍경이 실제 방향 그대로) */
@@ -502,7 +509,7 @@
 <!-- 3. 촬영 -->
 <section id="s-cam" class="screen">
   <div class="stage">
-    <div class="win"><video id="live" playsinline muted autoplay></video><canvas id="liveCv"></canvas>
+    <div class="win"><video id="live" playsinline muted autoplay></video><canvas id="liveCv"></canvas><div class="camWait"><i></i>카메라 준비 중…</div>
     <div class="glowB"></div>
     <div class="frame"></div></div>
     <div class="ovTop"></div>
@@ -737,6 +744,7 @@ function startLiveDraw() {
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     if (facing !== 'environment') ctx.setTransform(-1, 0, 0, 1, W, 0); // 전면은 거울처럼
     ctx.drawImage(v, (vw - sw) / 2, (vh - sh) / 2, sw, sh, 0, 0, W, H);
+    cv.parentNode.classList.add('camOn'); // 첫 장면이 그려졌으니 준비 화면 걷기
   };
   addEventListener('resize', () => { draw.resized = true; });
   draw();
@@ -762,6 +770,7 @@ $('b-flip').onclick = async () => {
   if ((recorder && recorder.state === 'recording') || busyShot) return;
   const next = facing === 'user' ? 'environment' : 'user', btn = $('b-flip');
   btn.classList.toggle('spin');
+  $('liveCv').parentNode.classList.remove('camOn'); $('live').srcObject = null; // 전환하는 동안 준비 화면
   try {
     if (stream) stream.getTracks().forEach(t => t.stop()); // 아이폰은 카메라를 하나씩만 열 수 있어서 먼저 끔
     stream = await navigator.mediaDevices.getUserMedia(camConstraints(next));
