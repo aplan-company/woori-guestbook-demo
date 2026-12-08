@@ -477,7 +477,7 @@ function localRelay() {
   };
 }
 
-const GB_BUILD = '1208-1655'; // 빌드 버전 (build_repo.py가 '월일-시분'으로 채움) — 콘솔이 외벽 화면 버전과 비교
+const GB_BUILD = '1208-1729'; // 빌드 버전 (build_repo.py가 '월일-시분'으로 채움) — 콘솔이 외벽 화면 버전과 비교
 const DEFAULT_CONFIG = { capture_mode: 'both', review_mode: 'on', wall_multi: '1', wall_layout: '{}', wall_hold: '10', wall_pin: '[]', wall_shuffle: 'off', wall_test: 'off' }; // review_mode: on(검수) | off(검수 없이 바로 송출)
 // 외벽에 머무는 시간 (검수 콘솔 「머무는 시간」): '10' · '30' · '60'초, 'keep' = 계속 (다음 사람이 기다릴 때만 가장 오래된 것부터 교대)
 const GB_HOLDS = { '10': '10초', '30': '30초', '60': '1분', keep: '계속' };
@@ -760,6 +760,7 @@ let reviewOff = false;     // 검수 OFF: 접수 즉시 송출 대기열로
 const autoOk = new Set();
 
 let polling = false, pollAgain = false;
+const RESUME_MAX = 12 * 3600 * 1000; // 송출 화면이 다시 켜질 때 이어서 띄울 '송출 중' 기록의 최대 나이 (그보다 오래된 건 지난 행사 기록)
 async function poll() {
   if (PREVIEW) return previewPoll();
   if (paused) return;
@@ -768,10 +769,14 @@ async function poll() {
   try {
     const items = await Relay.list('pending,approved,playing');
     const active = new Set(items.map(x => x.id));
-    // 이 화면이 막 켜졌을 때 이미 '송출 중'으로 남아 있는 건 예전 송출 화면이 꺼지면서 남긴 기록 → 송출 완료 처리(파기)
-    // (그대로 두면 콘솔 「지금 외벽에」에 실제로는 없는 메시지가 계속 떠 있음)
+    // 이 화면이 막 켜졌을 때(새로고침·PC 재시작·「송출 화면 새로고침」) 이미 '송출 중'인 메시지는 그대로 다시 띄움 (절대 파기하지 않음)
+    // 단, 오래전(RESUME_MAX 넘게) 송출 화면이 꺼지면서 남긴 기록만 송출 완료 처리 — 콘솔 「지금 외벽에」에 유령으로 남지 않게
     if (!poll.cleaned) { poll.cleaned = true;
-      for (const it of items) if (it.status === 'playing' && !onAir.has(it.id)) { it.status = 'played'; Relay.setStatus(it.id, 'played', it.side).catch(() => {}); } }
+      const resume = items.filter(it => it.status === 'playing' && !onAir.has(it.id)).sort((a, b) => (a.updatedAt || a.createdAt) - (b.updatedAt || b.createdAt));
+      for (const it of resume) {
+        if (Date.now() - (it.updatedAt || it.createdAt || 0) > RESUME_MAX) { it.status = 'played'; Relay.setStatus(it.id, 'played', it.side).catch(() => {}); continue; }
+        seen.add(it.id); it.resume = true; queue.push(it); // 원래 벽(side)으로 먼저 돌아감
+      } }
     const alive = new Set(items.filter(x => x.status === 'approved' || x.status === 'playing').map(x => x.id));
     for (const it of items) {
       if (it.status === 'pending' && reviewOff && !autoOk.has(it.id)) { autoOk.add(it.id); it.status = 'approved'; Relay.setStatus(it.id, 'approved').catch(() => autoOk.delete(it.id)); }
@@ -850,14 +855,17 @@ function schedule() {
   for (;;) {
     const it = queue.find(x => ready.has(x.id));
     if (!it) return;
+    const own = q => !it.resume || !it.side || q.side === it.side || !panels.some(o => o.side === it.side); // 다시 띄우는 메시지는 원래 벽으로
     if (cap === 1) { // 기본: 벽마다 한 명씩 크게
-      const p = panels.find(p => !p.busy && !p.cards.length); if (!p) return;
+      const free = p => !p.busy && !p.cards.length;
+      const p = panels.find(p => free(p) && own(p)) || panels.find(free); if (!p) return;
       queue.splice(queue.indexOf(it), 1); play(p, it); continue;
     }
-    const cands = panels.filter(p => !p.busy && p.cards.length < cap);
+    let cands = panels.filter(p => !p.busy && p.cards.length < cap);
+    if (cands.some(own)) cands = cands.filter(own);
     if (!cands.length) return;
     cands.sort((a, b) => a.cards.length - b.cards.length || a.lastSpawn - b.lastSpawn);
-    const p = cands[0], wait = p.lastSpawn + SPAWN_GAP - now;
+    const p = cands[0], wait = it.resume ? 0 : p.lastSpawn + SPAWN_GAP - now; // 다시 띄우는 건 바로바로
     if (wait > 0) { clearTimeout(spawnT); spawnT = setTimeout(schedule, wait + 20); return; }
     queue.splice(queue.indexOf(it), 1); spawnCard(p, it);
   }
@@ -1095,16 +1103,14 @@ setInterval(() => {
 function applyReview(c) { const was = reviewOff; reviewOff = (c && c.review_mode) === 'off'; if (reviewOff && !was) poll(); applyMulti(c); checkReload(c); }
 function applyMulti(c) { const t = (c && c.wall_test) === 'on'; if (t !== testOn) { testOn = t; syncTest(); if (!t) { schedule(); if (PREVIEW) previewPoll(); } }
   shuffleOn = (c && c.wall_shuffle) === 'on'; holdMode = gbHold(c); pins = new Set(gbPins(c)); layoutSel = gbLayoutSel(c); const v = String((c && c.wall_multi) || '1'); if (v !== multiMode) { multiMode = v; schedule(); } else if (testOn) syncTest(); }
-// 검수 콘솔의 「송출 화면 새로고침」: wall_reload 값이 바뀌면 재생 중이던 항목을 마무리(파기)하고 새로고침
+// 검수 콘솔의 「송출 화면 새로고침」: wall_reload 값이 바뀌면 새로고침 (떠 있던 메시지는 다시 켜진 뒤 이어서 띄움)
 let reloadMark, reloading = false;
 async function checkReload(c) {
   const m = (c && c.wall_reload) || '';
   if (reloadMark === undefined) { reloadMark = m; return; }
   if (!m || m === reloadMark || reloading) return;
   reloading = true;
-  await Promise.all([...panels.filter(p => p.item && !p.item.test).map(p => Relay.setStatus(p.item.id, 'played', p.side).catch(() => {})),
-    ...panels.flatMap(p => p.cards.filter(c => !c.it.test).map(c => Relay.setStatus(c.it.id, 'played', p.side).catch(() => {})))]);
-  location.reload();
+  location.reload(); // 떠 있던 메시지는 '송출 중' 그대로 두고 새로고침 → 다시 켜지면 이어서 띄움 (파기하지 않음)
 }
 Relay.getConfig && Relay.getConfig().then(applyReview).catch(() => {});
 Relay.subscribeConfig && Relay.subscribeConfig(applyReview);

@@ -283,7 +283,7 @@ function confirmOff() {
   const b = document.getElementById('wreload'); let armT = 0;
   b.onclick = async () => {
     if (!b.classList.contains('armed')) {
-      b.classList.add('armed'); toast('한 번 더 누르면 외벽 송출 화면을 새로고침해요 (재생 중인 영상은 끝난 것으로 처리)');
+      b.classList.add('armed'); toast('한 번 더 누르면 외벽 송출 화면을 새로고침해요 (떠 있던 메시지는 새로고침 뒤 그대로 다시 떠요)');
       clearTimeout(armT); armT = setTimeout(() => b.classList.remove('armed'), 2000); return;
     }
     b.classList.remove('armed'); clearTimeout(armT);
