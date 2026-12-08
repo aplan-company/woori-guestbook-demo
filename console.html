@@ -33,7 +33,7 @@
   .card .media { width:100%; aspect-ratio:9/16; object-fit:cover; background:#0a1a33; display:block; transform:scaleX(-1); }
   .kind { position:absolute; right:12px; top:12px; z-index:2; font:700 10px/1 var(--mono); letter-spacing:.12em; color:#fff; background:rgba(10,26,51,.55); padding:6px 8px; border-radius:999px; backdrop-filter:blur(8px); }
   header > * { white-space:nowrap; flex-shrink:0; }
-  @media (max-width:1640px) { header .help { display:none; } }
+  @media (max-width:1820px) { header .help { display:none; } }
   .mswitch { display:flex; align-items:center; gap:10px; border:0; cursor:pointer; padding:8px 8px 8px 14px; border-radius:999px; background:rgba(255,255,255,.18); color:#fff; font-size:13px; font-weight:700; backdrop-filter:blur(10px); }
   .mswitch .tg { position:relative; width:42px; height:24px; border-radius:999px; background:rgba(255,255,255,.35); transition:background .3s; }
   .mswitch .tg::after { content:""; position:absolute; left:3px; top:3px; width:18px; height:18px; border-radius:50%; background:#fff; transition:transform .35s var(--spring); }
@@ -115,6 +115,16 @@
   .ac .ab button { flex:1; border:0; border-radius:999px; padding:8px 6px; font-size:13px; font-weight:700; cursor:pointer; }
   .ac .pin { color:var(--blue); background:#eef4ff; } .ac.pinned .pin { color:#fff; background:var(--blue); }
   .ac .down { color:var(--red); background:#fff; box-shadow:0 0 0 1.5px rgba(255,77,94,.5) inset; }
+  /* 외벽 미리보기: 송출 화면(좌·우 벽)을 보기 전용으로 작게 띄움 */
+  .pv { position:fixed; right:24px; bottom:20px; z-index:8; width:var(--pvw,460px); border-radius:20px; overflow:hidden; background:#0a1a33;
+    box-shadow:0 0 0 1px rgba(255,255,255,.15), 0 24px 60px rgba(10,26,51,.4); display:none; animation: cIn .35s var(--spring); }
+  .pv.on { display:block; } .pv.big { --pvw:min(860px, calc(100vw - 48px)); }
+  .pvHd { display:flex; align-items:center; gap:8px; padding:9px 10px 9px 14px; color:#fff; font-size:13px; font-weight:700; }
+  .pvHd .dot { width:8px; height:8px; border-radius:50%; background:#ff4d5e; box-shadow:0 0 0 4px rgba(255,77,94,.25); animation: breathe 1.6s ease-in-out infinite; }
+  .pvHd small { font-weight:400; opacity:.65; } .pvHd .sp { flex:1; }
+  .pvHd button { border:0; cursor:pointer; color:#fff; background:rgba(255,255,255,.14); font-size:12px; font-weight:700; padding:6px 10px; border-radius:999px; }
+  .pvHd button:hover { background:rgba(255,255,255,.26); }
+  .pv iframe { display:block; width:100%; aspect-ratio:2160/1920; border:0; background:#000; pointer-events:none; }
   .toast { position:fixed; left:50%; bottom:24px; transform:translateX(-50%); z-index:9; background:var(--ink); color:#fff; padding:12px 18px; border-radius:999px; font-size:14px; opacity:0; transition:opacity .3s; }
   .toast.on { opacity:1; }
 </style>
@@ -128,6 +138,7 @@
   <button class="mswitch rbtn" id="wreload" title="외벽 송출 화면(송출 PC)을 원격으로 새로고침합니다. 실수 방지를 위해 두 번 눌러야 실행돼요"><span>송출 화면 새로고침</span><span class="ic">⟳</span></button>
   <div class="seg" id="multiSeg" title="사람이 많을 때 한 벽에 여러 인사를 함께 띄워요. 자동은 대기 인원에 따라 벽마다 1~4개로 조절해요"><span>동시 송출</span><button data-v="1">1</button><button data-v="2">2</button><button data-v="3">3</button><button data-v="4">4</button><button data-v="auto">자동</button><i class="bar"></i><button id="layBtn" title="창이 2·3·4개일 때 벽에 놓이는 배치를 골라요">배치 ▾</button>
     <div class="layPanel" id="layPanel"><h4>창 배치</h4><p>동시에 뜬 창 개수별로 외벽 배치를 골라요. 바꾸면 외벽에 바로 반영돼요 (재생 중인 창은 새 배치로 부드럽게 옮겨감).</p><div id="layRows"></div></div></div>
+  <button class="mswitch" id="pvswitch" title="외벽 송출 화면이 지금 어떻게 보이는지(배치·문구 포함) 작은 창으로 확인해요. 보기 전용이라 송출에는 영향이 없어요"><span>외벽 미리보기</span><span class="tg"></span></button>
   <button class="mswitch" id="rswitch" title="OFF로 두면 검수 없이 접수 즉시 외벽 송출 대기열로 넘어갑니다"><span id="rlabel">검수 ON</span><span class="tg"></span></button>
   <button class="mswitch" id="mswitch" title="네트워크가 혼잡할 때 모든 폰을 사진 모드로만 촬영하게 합니다"><span id="mlabel">사진 전용 모드 OFF</span><span class="tg"></span></button>
   <span class="mode" id="mode"></span>
@@ -142,6 +153,7 @@
 </section>
 <main id="list"><div class="empty"><i></i>검수 대기 중인 영상이 없어요</div></main>
 <div class="toast" id="toast"></div>
+<div class="pv" id="pv"><div class="pvHd"><i class="dot"></i>외벽 미리보기 <small>왼쪽 벽 · 오른쪽 벽 (보기 전용)</small><span class="sp"></span><button id="pvSize">크게</button><button id="pvClose">닫기 ✕</button></div><div id="pvBox"></div></div>
 <div class="brandbar"><b>2027 새해, 우리는 해</b><i></i><img src="assets/ci_blue.png" alt="우리금융그룹"><i></i><img class="sac" src="assets/sac_color.png" alt="예술의전당"></div>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
@@ -690,6 +702,24 @@ async function takeDown(ids) {
     if (!b.classList.contains('armed')) { b.classList.add('armed'); toast('한 번 더 누르면 외벽의 메시지를 모두 내리고 파기해요'); clearTimeout(armT); armT = setTimeout(() => b.classList.remove('armed'), 2000); return; }
     b.classList.remove('armed'); clearTimeout(armT); takeDown([...onAirIds]);
   };
+})();
+
+// ---- 외벽 미리보기 (켜기/끄기는 이 PC에만 저장). 송출 화면을 ?preview(보기 전용)로 띄워 실제와 같은 장면·배치를 보여 줌
+(() => {
+  const PV_LS = 'woori-gb-console-preview', pv = document.getElementById('pv'), box = document.getElementById('pvBox'), sw = document.getElementById('pvswitch');
+  const src = () => { const u = new URL('game.html', location.href); u.search = ''; u.searchParams.set('preview', '');
+    for (const k of ['api', 'local']) if (QS.has(k)) u.searchParams.set(k, QS.get(k)); return u.href; };
+  function setPv(on, save = true) {
+    sw.classList.toggle('on', on); pv.classList.toggle('on', on);
+    if (on && !box.firstChild) { const f = document.createElement('iframe'); f.src = src(); f.title = '외벽 미리보기'; f.tabIndex = -1; box.append(f); }
+    if (!on) box.innerHTML = ''; // 끄면 미리보기 화면을 완전히 닫아 데이터 사용도 멈춤
+    if (save) try { localStorage.setItem(PV_LS, on ? '1' : '0'); } catch (e) {}
+  }
+  sw.onclick = () => setPv(!pv.classList.contains('on'));
+  document.getElementById('pvClose').onclick = () => setPv(false);
+  document.getElementById('pvSize').onclick = (e) => { const big = pv.classList.toggle('big'); e.currentTarget.textContent = big ? '작게' : '크게'; };
+  let saved = '0'; try { saved = localStorage.getItem(PV_LS) || '0'; } catch (e) {}
+  setPv(saved === '1', false);
 })();
 
 refresh();
