@@ -265,9 +265,42 @@ const GB_LAYOUTS = (() => {
     },
   };
 })();
-const GB_LAYOUT_DEFAULT = { 2: 'rows', 3: 'top1', 4: 'grid' };
-function gbLayoutSel(cfg) { let sel = {}; try { sel = JSON.parse((cfg && cfg.wall_layout) || '{}') || {}; } catch (e) {} 
-  const out = {}; for (const n of [2, 3, 4]) out[n] = sel[n] && GB_LAYOUTS[n][sel[n]] ? sel[n] : GB_LAYOUT_DEFAULT[n]; return out; }
+// ===== 창 5~10개 + 모든 개수의 '크고 작은 칸 섞기' 배치: 영역을 반씩 잘라 나가며 칸을 만듦 (겹침·빈틈 없음) =====
+const GB_MAX = 10;
+function gbRng(seed) { let a = seed >>> 0; return () => { a = (a + 0x6D2B79F5) >>> 0; let t = a; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
+// style: even(고르게) · hero(크게 하나 + 나머지) · mosaic(크기 섞기, seed마다 다름)
+function gbGenLayout(n, style, seed) {
+  const X = 24, Y = 24, W = 1032, H = 1666, G = 20, MIN = n <= 4 ? 300 : n <= 7 ? 240 : 200;
+  for (let tryN = 0; tryN < 60; tryN++) {
+    const rng = gbRng((seed || 1) * 7919 + tryN * 104729 + n * 31), out = [];
+    const rec = (x, y, w, h, m, depth) => {
+      if (m === 1) { out.push([x, y, w, h]); return; }
+      let k, share;
+      if (style === 'hero' && depth === 0) { k = 1; share = m <= 3 ? .56 : m <= 6 ? .48 : .4; }
+      else if (style === 'even' || (style === 'hero' && depth > 0)) { k = Math.floor(m / 2); share = k / m; }
+      else { k = 1 + Math.floor(rng() * (m - 1)); share = Math.min(.78, Math.max(.22, (k / m) * (.7 + rng() * .6))); }
+      const r = w / h, stack = r < .8 ? true : r > 1.25 ? false : rng() < .5; // 길쭉한 쪽을 자름
+      if (stack) { const h1 = Math.round((h - G) * share); rec(x, y, w, h1, k, depth + 1); rec(x, y + h1 + G, w, h - h1 - G, m - k, depth + 1); }
+      else { const w1 = Math.round((w - G) * share); rec(x, y, w1, h, k, depth + 1); rec(x + w1 + G, y, w - w1 - G, h, m - k, depth + 1); }
+    };
+    rec(X, Y, W, H, n, 0);
+    const ok = out.every(([, , w, h]) => w >= MIN && h >= MIN && w / h < 3.2 && h / w < 3.2);
+    if (ok || tryN === 59) { if (style === 'hero') out.sort((a, b) => b[2] * b[3] - a[2] * a[3]); return out; } // 큰 칸이 1번(가장 먼저 뜬 메시지)
+  }
+}
+for (let n = 2; n <= GB_MAX; n++) {
+  const L = GB_LAYOUTS[n] = GB_LAYOUTS[n] || {};
+  if (n >= 4) L.hero = { name: '크게 하나 + 나머지', a: gbGenLayout(n, 'hero', 1) };
+  if (n >= 5) L.even = { name: '고르게', a: gbGenLayout(n, 'even', 1) };
+  L.mosaicA = { name: '크기 섞기 A', a: gbGenLayout(n, 'mosaic', 3) };
+  L.mosaicB = { name: '크기 섞기 B', a: gbGenLayout(n, 'mosaic', 11) };
+}
+// 레이아웃 셔플: 켜 두면 일정 시간마다 새 '크기 섞기' 배치로 바뀜. 시각 기준으로 정해서 외벽·미리보기가 같은 배치를 그림
+const GB_SHUFFLE_MS = 20000;
+function gbShuffleLayout(n, side) { const k = Math.floor(Date.now() / GB_SHUFFLE_MS); return gbGenLayout(n, 'mosaic', k * 13 + (side === 'R' ? 7 : 1)); }
+const GB_LAYOUT_DEFAULT = { 2: 'rows', 3: 'top1', 4: 'top1', 5: 'hero', 6: 'hero', 7: 'hero', 8: 'hero', 9: 'hero', 10: 'hero' };
+function gbLayoutSel(cfg) { let sel = {}; try { sel = JSON.parse((cfg && cfg.wall_layout) || '{}') || {}; } catch (e) {}
+  const out = {}; for (let n = 2; n <= GB_MAX; n++) out[n] = sel[n] && GB_LAYOUTS[n][sel[n]] ? sel[n] : GB_LAYOUT_DEFAULT[n]; return out; }
 
 function supabaseRelay(url, key, staffKey) {
   const sb = window.supabase.createClient(url, key, { auth: { persistSession: false } });
@@ -444,8 +477,8 @@ function localRelay() {
   };
 }
 
-const GB_BUILD = '1208-1640'; // 빌드 버전 (build_repo.py가 '월일-시분'으로 채움) — 콘솔이 외벽 화면 버전과 비교
-const DEFAULT_CONFIG = { capture_mode: 'both', review_mode: 'on', wall_multi: '1', wall_layout: '{}', wall_hold: '10', wall_pin: '[]' }; // review_mode: on(검수) | off(검수 없이 바로 송출)
+const GB_BUILD = '1208-1647'; // 빌드 버전 (build_repo.py가 '월일-시분'으로 채움) — 콘솔이 외벽 화면 버전과 비교
+const DEFAULT_CONFIG = { capture_mode: 'both', review_mode: 'on', wall_multi: '1', wall_layout: '{}', wall_hold: '10', wall_pin: '[]', wall_shuffle: 'off' }; // review_mode: on(검수) | off(검수 없이 바로 송출)
 // 외벽에 머무는 시간 (검수 콘솔 「머무는 시간」): '10' · '30' · '60'초, 'keep' = 계속 (다음 사람이 기다릴 때만 가장 오래된 것부터 교대)
 const GB_HOLDS = { '10': '10초', '30': '30초', '60': '1분', keep: '계속' };
 function gbHold(cfg) { const v = String((cfg && cfg.wall_hold) || '10'); return GB_HOLDS[v] ? v : '10'; }
@@ -773,11 +806,11 @@ async function preload() {
   }
 }
 
-// 동시 송출 설정 (검수 콘솔 「동시 송출」): '1' 기본 · '2'~'4' 벽마다 최대 N개 · 'auto' 대기 인원에 따라 1~4개
+// 동시 송출 설정 (검수 콘솔 「동시 송출」): '1' 기본 · '2'~'10' 벽마다 최대 N개 · 'auto' 대기 인원에 따라 1~10개
 let multiMode = '1';
 function wallCap() {
-  if (multiMode === 'auto') { const b = queue.length + pendingList.length; return b <= 1 ? 1 : b <= 3 ? 2 : b <= 6 ? 3 : 4; }
-  return Math.max(1, Math.min(4, +multiMode || 1));
+  if (multiMode === 'auto') { const b = queue.length + pendingList.length; return b <= 1 ? 1 : b <= 3 ? 2 : b <= 6 ? 3 : b <= 10 ? 4 : b <= 14 ? 6 : b <= 20 ? 8 : 10; }
+  return Math.max(1, Math.min(GB_MAX, +multiMode || 1));
 }
 // ===== 외벽에 머무는 시간 (검수 콘솔 「머무는 시간」 · 📌고정 · 내리기) =====
 // '10'·'30'·'60': 그 시간만큼 보여 준 뒤 내려감(영상은 반복 재생, 한 바퀴가 끝나는 시점에) · 'keep': 계속 띄워 두고,
@@ -831,7 +864,8 @@ function schedule() {
 // ===== 동시 송출 창 =====
 // 창 개수별 배치: 검수 콘솔 「배치」에서 고른 후보 (GB_LAYOUTS — 콘솔과 공통 정의)
 let layoutSel = gbLayoutSel({});
-const slotsFor = n => n <= 1 ? GB_LAYOUTS[1].full.a : GB_LAYOUTS[n][layoutSel[n]].a;
+let shuffleOn = false; // 검수 콘솔 「레이아웃 셔플」: 켜면 20초마다 새 배치로 (창은 새 자리로 미끄러져 이동)
+const slotsFor = (n, side) => n <= 1 ? GB_LAYOUTS[1].full.a : shuffleOn ? gbShuffleLayout(n, side) : GB_LAYOUTS[n][layoutSel[n]].a;
 function fitCardMsg(el, text, w) {
   el.textContent = text || ''; if (!text) return;
   const maxW = w - 80; el.style.width = maxW + 'px'; el.style.right = 'auto'; // 목표 칸 폭 기준으로 맞춤 (이동 중 크기와 무관)
@@ -893,9 +927,9 @@ let lastCT = performance.now();
   const dt = Math.min(.05, (now - lastCT) / 1000), t = now / 1000; lastCT = now;
   for (const p of panels) {
     if (!p.cards.length) continue;
-    const n = Math.min(4, p.cards.length), L = slotsFor(n);
+    const n = Math.min(GB_MAX, p.cards.length), L = slotsFor(n, p.side);
     p.cards.forEach((c, slot) => {
-      const tr = L[Math.min(slot, 3)], age = (now - c.born) / 1000;
+      const tr = L[Math.min(slot, L.length - 1)], age = (now - c.born) / 1000;
       if (!c.r) c.r = tr.slice(); // 처음엔 자기 칸에서 바로 시작
       const k = Math.min(1, dt * 6); // 칸이 바뀌면 빠르게 미끄러져 재배치 (겹치는 순간 최소화)
       for (let q = 0; q < 4; q++) c.r[q] += (tr[q] - c.r[q]) * k;
@@ -1004,12 +1038,12 @@ addEventListener('keydown', e => {
   if (k === 'r' && e.shiftKey) { lights = 0; try { localStorage.setItem(LS_KEY, 0); } catch (err) {} renderLights(false); } // Shift+R: 모인 빛 초기화
 });
 setInterval(() => {
-  hud.textContent = `v${GB_BUILD}  mode: ${Relay.mode}${paused ? '  [일시정지]' : ''}  multi: ${multiMode}(cap ${wallCap()}) hold: ${holdMode} pin: ${pins.size} layout: ${layoutSel[2]}/${layoutSel[3]}/${layoutSel[4]}  lights: ${lights} (Shift+R 초기화)\nreview: ${reviewOff ? 'OFF(바로 송출)' : 'ON'}  queue: ${queue.length}  pending: ${pendingList.length}  ready: ${ready.size}  played: ${played}\n` +
+  hud.textContent = `v${GB_BUILD}  mode: ${Relay.mode}${paused ? '  [일시정지]' : ''}  multi: ${multiMode}(cap ${wallCap()}) hold: ${holdMode} pin: ${pins.size} layout: ${shuffleOn ? 'SHUFFLE' : Object.values(layoutSel).join('/')}  lights: ${lights} (Shift+R 초기화)\nreview: ${reviewOff ? 'OFF(바로 송출)' : 'ON'}  queue: ${queue.length}  pending: ${pendingList.length}  ready: ${ready.size}  played: ${played}\n` +
     panels.map(p => `${p.side}: ${p.item ? '#' + p.item.id : p.cards.length ? p.cards.length + '창' : '-'}`).join('  ') + (lastErr ? `\nerr: ${lastErr}` : '');
 }, 500);
 
 function applyReview(c) { const was = reviewOff; reviewOff = (c && c.review_mode) === 'off'; if (reviewOff && !was) poll(); applyMulti(c); checkReload(c); }
-function applyMulti(c) { holdMode = gbHold(c); pins = new Set(gbPins(c)); layoutSel = gbLayoutSel(c); const v = String((c && c.wall_multi) || '1'); if (v !== multiMode) { multiMode = v; schedule(); } }
+function applyMulti(c) { shuffleOn = (c && c.wall_shuffle) === 'on'; holdMode = gbHold(c); pins = new Set(gbPins(c)); layoutSel = gbLayoutSel(c); const v = String((c && c.wall_multi) || '1'); if (v !== multiMode) { multiMode = v; schedule(); } }
 // 검수 콘솔의 「송출 화면 새로고침」: wall_reload 값이 바뀌면 재생 중이던 항목을 마무리(파기)하고 새로고침
 let reloadMark, reloading = false;
 async function checkReload(c) {

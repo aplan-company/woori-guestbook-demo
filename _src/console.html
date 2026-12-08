@@ -50,7 +50,11 @@
   .seg { position:relative; } .seg i.bar { width:1px; height:18px; background:rgba(255,255,255,.4); margin:0 4px; }
   .seg #layBtn.open { background:#fff; color:var(--blue); }
   /* 창 배치 고르기 (개수별 후보 4가지) */
-  .layPanel { position:absolute; top:calc(100% + 12px); left:0; z-index:20; display:none; width:560px; padding:18px 20px 14px; border-radius:22px; background:#fff; color:var(--ink);
+  .seg .mn { min-width:26px; text-align:center; font:700 15px/1 var(--mono); }
+  .seg .shuf.on { background:#fff; color:var(--blue); box-shadow:0 6px 18px rgba(10,26,51,.25); }
+  .layPanel { max-height:72vh; overflow:auto; }
+  .layRow { flex-wrap:wrap; } .layPanel .layRow .layOpt { flex:0 0 76px; }
+  .layPanel { position:absolute; top:calc(100% + 12px); left:0; z-index:20; display:none; width:min(780px, 92vw); padding:18px 20px 14px; border-radius:22px; background:#fff; color:var(--ink);
     box-shadow:0 0 0 1px var(--line), 0 24px 60px rgba(10,26,51,.25); white-space:normal; cursor:default; }
   .layPanel.on { display:block; animation: cIn .3s var(--spring); }
   .layPanel h4 { margin:0 0 4px; font-size:15px; color:#0b1f3a; } .layPanel p { margin:0 0 12px; font-size:12px; font-weight:400; color:#5d6b82; }
@@ -140,8 +144,8 @@
   <span class="stat">검수 대기<b id="n-pending">0</b></span>
   <span class="stat">송출 대기<b id="n-approved">0</b></span>
   <button class="mswitch rbtn" id="wreload" title="외벽 송출 화면(송출 PC)을 원격으로 새로고침합니다. 실수 방지를 위해 두 번 눌러야 실행돼요"><span>송출 화면 새로고침</span><span class="ic">⟳</span></button>
-  <div class="seg" id="multiSeg" title="사람이 많을 때 한 벽에 여러 인사를 함께 띄워요. 자동은 대기 인원에 따라 벽마다 1~4개로 조절해요"><span>동시 송출</span><button data-v="1">1</button><button data-v="2">2</button><button data-v="3">3</button><button data-v="4">4</button><button data-v="auto">자동</button><i class="bar"></i><button id="layBtn" title="창이 2·3·4개일 때 벽에 놓이는 배치를 골라요">배치 ▾</button>
-    <div class="layPanel" id="layPanel"><h4>창 배치</h4><p>동시에 뜬 창 개수별로 외벽 배치를 골라요. 바꾸면 외벽에 바로 반영돼요 (재생 중인 창은 새 배치로 부드럽게 옮겨감).</p><div id="layRows"></div></div></div>
+  <div class="seg" id="multiSeg" title="사람이 많을 때 한 벽에 여러 인사를 함께 띄워요 (벽마다 최대 10개). 자동은 대기 인원에 따라 벽마다 1~10개로 조절해요"><span>동시 송출</span><button data-step="-1" aria-label="하나 줄이기">−</button><b id="multiN" class="mn">1</b><button data-step="1" aria-label="하나 늘리기">＋</button><button data-v="auto">자동</button><i class="bar"></i><button id="layBtn" title="창이 2~10개일 때 벽에 놓이는 배치를 골라요">배치 ▾</button><button id="shufBtn" class="shuf" title="켜면 20초마다 크고 작은 칸이 섞인 새 배치로 바뀌어요 (창은 새 자리로 미끄러져 이동)">셔플</button>
+    <div class="layPanel" id="layPanel"><h4>창 배치</h4><p>동시에 뜬 창 개수별로 외벽 배치를 골라요. 바꾸면 외벽에 바로 반영돼요 (재생 중인 창은 새 배치로 부드럽게 옮겨감).<br><b id="shufNote" style="color:#c25400;display:none">지금은 「셔플」이 켜져 있어서 아래 선택 대신 20초마다 배치가 자동으로 바뀌어요.</b></p><div id="layRows"></div></div></div>
   <button class="mswitch" id="pvswitch" title="외벽 송출 화면이 지금 어떻게 보이는지(배치·문구 포함) 작은 창으로 확인해요. 보기 전용이라 송출에는 영향이 없어요"><span>외벽 미리보기</span><span class="tg"></span></button>
   <button class="mswitch" id="rswitch" title="OFF로 두면 검수 없이 접수 즉시 외벽 송출 대기열로 넘어갑니다"><span id="rlabel">검수 ON</span><span class="tg"></span></button>
   <button class="mswitch" id="mswitch" title="네트워크가 혼잡할 때 모든 폰을 사진 모드로만 촬영하게 합니다"><span id="mlabel">사진 전용 모드 OFF</span><span class="tg"></span></button>
@@ -305,24 +309,42 @@ document.getElementById('mswitch').onclick = async () => {
     toast(next === 'photo' ? '모든 폰이 사진 모드로만 촬영해요' : '영상·사진 모두 촬영할 수 있어요'); }
   catch (e) { toast('전환 실패: ' + e.message + (STAFF_KEY ? '' : ' (스태프 키 필요)')); }
 };
-// ---- 동시 송출: 벽마다 동시에 띄울 창 수 (1 · 2 · 3 · 4 · 자동)
+// ---- 동시 송출: 벽마다 동시에 띄울 창 수 (− 1~10 ＋ · 자동)
 let multiV = '1';
 function renderMulti(cfg) {
   multiV = String((cfg && cfg.wall_multi) || '1');
-  document.querySelectorAll('#multiSeg > button[data-v]').forEach(b => b.classList.toggle('on', b.dataset.v === multiV));
+  const auto = multiV === 'auto';
+  document.getElementById('multiN').textContent = auto ? '–' : multiV;
+  document.querySelector('#multiSeg > button[data-v="auto"]').classList.toggle('on', auto);
+  shufOn = (cfg && cfg.wall_shuffle) === 'on';
+  document.getElementById('shufBtn').classList.toggle('on', shufOn);
+  document.getElementById('shufNote').style.display = shufOn ? 'inline' : 'none';
 }
-document.querySelectorAll('#multiSeg > button[data-v]').forEach(b => b.onclick = async () => {
-  const v = b.dataset.v; if (v === multiV) return;
-  try { await Relay.setConfig('wall_multi', v); renderMulti({ wall_multi: v });
-    toast(v === '1' ? '벽마다 한 명씩 크게 송출해요' : v === 'auto' ? '대기 인원에 따라 벽마다 1~4개를 자동으로 함께 띄워요' : `벽마다 최대 ${v}개를 함께 띄워요`); }
+async function setMulti(v) {
+  if (v === multiV) return;
+  try { await Relay.setConfig('wall_multi', v); renderMulti({ wall_multi: v, wall_shuffle: shufOn ? 'on' : 'off' });
+    toast(v === '1' ? '벽마다 한 명씩 크게 송출해요' : v === 'auto' ? '대기 인원에 따라 벽마다 1~10개를 자동으로 함께 띄워요' : `벽마다 최대 ${v}개를 함께 띄워요`); }
   catch (e) { toast('전환 실패: ' + e.message + (STAFF_KEY ? '' : ' (스태프 키 필요)')); }
+}
+document.querySelectorAll('#multiSeg > button[data-step]').forEach(b => b.onclick = () => {
+  const cur = multiV === 'auto' ? 4 : +multiV || 1;
+  setMulti(String(Math.max(1, Math.min(GB_MAX, cur + +b.dataset.step))));
 });
+document.querySelector('#multiSeg > button[data-v="auto"]').onclick = () => setMulti('auto');
+// ---- 레이아웃 셔플 (켜기/끄기)
+let shufOn = false;
+document.getElementById('shufBtn').onclick = async () => {
+  const next = shufOn ? 'off' : 'on';
+  try { await Relay.setConfig('wall_shuffle', next); renderMulti({ wall_multi: multiV, wall_shuffle: next });
+    toast(next === 'on' ? '레이아웃 셔플 켬 — 20초마다 크고 작은 칸이 섞인 배치로 바뀌어요' : '레이아웃 셔플 끔 — 「배치」에서 고른 배치로 돌아가요'); }
+  catch (e) { toast('전환 실패: ' + e.message + (STAFF_KEY ? '' : ' (스태프 키 필요)')); }
+};
 // ---- 창 배치 후보 (개수별)
 let laySel = gbLayoutSel({});
 function renderLayout(cfg) {
   laySel = gbLayoutSel(cfg);
   const box = document.getElementById('layRows'); box.innerHTML = '';
-  for (const n of [2, 3, 4]) {
+  for (let n = 2; n <= GB_MAX; n++) {
     const row = document.createElement('div'); row.className = 'layRow'; row.innerHTML = `<b>${n}개</b>`;
     for (const [k, L] of Object.entries(GB_LAYOUTS[n])) {
       const b = document.createElement('button'); b.className = 'layOpt' + (laySel[n] === k ? ' on' : '');
