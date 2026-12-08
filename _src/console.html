@@ -88,6 +88,33 @@
   .brandbar img { height:15px; display:block; } .brandbar img.sac { height:17px; }
   .brandbar i { width:1px; height:14px; background:var(--ink); opacity:.22; }
   main { padding-bottom:90px !important; }
+  /* 지금 외벽에: 송출 중인 메시지를 머무는 시간·고정·내리기로 관리 */
+  .air { position:relative; z-index:1; margin:22px 28px 0; padding:16px 18px 18px; border-radius:24px; background:rgba(255,255,255,.92); backdrop-filter:blur(12px);
+    box-shadow:0 0 0 1px var(--line), 0 14px 40px rgba(22,115,255,.12); }
+  .airHd { display:flex; align-items:center; gap:12px; flex-wrap:wrap; }
+  .airHd > b { font-family:"Wooridaum",sans-serif; font-size:18px; letter-spacing:-.02em; }
+  .airHd .cnt { font:700 13px/1 var(--mono); color:#fff; background:linear-gradient(135deg,#39b8ff,#1673ff); padding:5px 9px; border-radius:999px; }
+  .hold { display:flex; align-items:center; gap:2px; padding:4px 4px 4px 14px; border-radius:999px; background:#eef4ff; font-size:13px; font-weight:700; color:var(--ink); }
+  .hold > span { margin-right:6px; color:var(--muted); }
+  .hold button { border:0; background:transparent; font:inherit; color:var(--ink); padding:6px 11px; border-radius:999px; cursor:pointer; }
+  .hold button:hover { background:#dde9ff; }
+  .hold button.on { background:var(--blue); color:#fff; box-shadow:0 6px 16px rgba(22,115,255,.3); }
+  .airHd .hint { font-size:12px; color:var(--muted); }
+  .dropAll { margin-left:auto; border:0; cursor:pointer; font-size:13px; font-weight:700; padding:8px 14px; border-radius:999px; color:var(--red); background:#fff; box-shadow:0 0 0 1.5px rgba(255,77,94,.5) inset; }
+  .dropAll.armed { color:#fff; background:var(--red); }
+  .airList { display:flex; gap:12px; overflow-x:auto; padding:14px 2px 2px; }
+  .airEmpty { padding:14px 4px; font-size:14px; color:var(--muted); }
+  .ac { flex:none; display:flex; gap:12px; width:300px; padding:10px; border-radius:18px; background:#fff; box-shadow:0 0 0 1px var(--line); animation: cIn .4s var(--spring); transition:opacity .3s, transform .3s; }
+  .ac.pinned { box-shadow:0 0 0 2.5px var(--blue), 0 10px 26px rgba(22,115,255,.2); }
+  .ac.gone { opacity:0; transform:scale(.9); }
+  .ac .th { flex:none; width:62px; aspect-ratio:9/16; border-radius:10px; object-fit:cover; background:#0a1a33; transform:scaleX(-1); }
+  .ac .bd { flex:1; min-width:0; display:flex; flex-direction:column; gap:4px; }
+  .ac .am { font-family:"Wooridaum",sans-serif; font-size:15px; font-weight:700; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .ac .at { font:500 11px/1.4 var(--mono); color:var(--muted); }
+  .ac .ab { display:flex; gap:6px; margin-top:auto; }
+  .ac .ab button { flex:1; border:0; border-radius:999px; padding:8px 6px; font-size:13px; font-weight:700; cursor:pointer; }
+  .ac .pin { color:var(--blue); background:#eef4ff; } .ac.pinned .pin { color:#fff; background:var(--blue); }
+  .ac .down { color:var(--red); background:#fff; box-shadow:0 0 0 1.5px rgba(255,77,94,.5) inset; }
   .toast { position:fixed; left:50%; bottom:24px; transform:translateX(-50%); z-index:9; background:var(--ink); color:#fff; padding:12px 18px; border-radius:999px; font-size:14px; opacity:0; transition:opacity .3s; }
   .toast.on { opacity:1; }
 </style>
@@ -106,6 +133,13 @@
   <span class="mode" id="mode"></span>
   <span class="help">NEXT 카드: <kbd>A</kbd> 승인 · <kbd>R</kbd> 반려(즉시 파기)</span>
 </header>
+<section class="air" id="air">
+  <div class="airHd"><b>지금 외벽에</b><span class="cnt" id="n-air">0</span>
+    <div class="hold" id="holdSeg" title="승인된 메시지가 외벽에 머무는 시간이에요. 바꾸면 지금 떠 있는 것에도 바로 적용돼요"><span>머무는 시간</span><button data-v="10">10초</button><button data-v="30">30초</button><button data-v="60">1분</button><button data-v="keep">계속</button></div>
+    <span class="hint" id="holdHint"></span>
+    <button class="dropAll" id="dropAll" title="외벽에 떠 있는 메시지를 모두 내리고 파기해요. 실수 방지를 위해 두 번 눌러야 실행돼요">모두 내리기</button></div>
+  <div class="airList" id="airList"><div class="airEmpty">지금 외벽에 떠 있는 메시지가 없어요</div></div>
+</section>
 <main id="list"><div class="empty"><i></i>검수 대기 중인 영상이 없어요</div></main>
 <div class="toast" id="toast"></div>
 <div class="brandbar"><b>2027 새해, 우리는 해</b><i></i><img src="assets/ci_blue.png" alt="우리금융그룹"><i></i><img class="sac" src="assets/sac_color.png" alt="예술의전당"></div>
@@ -127,8 +161,9 @@ async function refresh() {
   if (busy) { again = true; return; }
   busy = true;
   try {
-    const items = await Relay.list('pending,approved');
+    const items = await Relay.list('pending,approved,playing');
     const pending = items.filter(x => x.status === 'pending'), approved = items.filter(x => x.status === 'approved');
+    renderAir(items.filter(x => x.status === 'playing'));
     document.getElementById('n-pending').textContent = pending.length;
     document.getElementById('n-approved').textContent = approved.length;
     if (reviewOff) { // 검수 OFF: 들어오는 대로 자동 승인 (송출창이 꺼져 있어도 대기열로)
@@ -287,10 +322,88 @@ document.getElementById('layBtn').onclick = (e) => { e.stopPropagation(); const 
 document.getElementById('layPanel').onclick = (e) => e.stopPropagation();
 document.addEventListener('click', () => { document.getElementById('layPanel').classList.remove('on'); document.getElementById('layBtn').classList.remove('open'); });
 renderLayout({});
-const applyCfg = (c) => { renderMode(c); renderReview(c); renderMulti(c); renderLayout(c); };
+const applyCfg = (c) => { renderMode(c); renderReview(c); renderMulti(c); renderLayout(c); renderHold(c); };
 Relay.getConfig && Relay.getConfig().then(applyCfg);
 Relay.subscribeConfig && Relay.subscribeConfig(applyCfg);
 setInterval(() => Relay.getConfig && Relay.getConfig().then(applyCfg).catch(() => {}), 15000);
+
+// ---- 지금 외벽에: 머무는 시간 · 📌고정 · 내리기
+// 머무는 시간(wall_hold)과 고정 목록(wall_pin)은 운영 설정으로 저장 → 외벽 송출 화면이 바로 따라감
+// 내리기 = 송출 완료 처리(played) → 서버에서 즉시 파기, 외벽에서도 바로 내려감
+let holdV = '10', pinIds = [], onAirIds = [];
+const HOLD_HINT = { '10': '약 10초 보여 주고 내려가요', '30': '30초 동안 띄워 둬요', '60': '1분 동안 띄워 둬요', keep: '내리기 전까지 계속 — 다음 사람이 기다릴 때만 오래된 것부터 교대' };
+function renderHold(cfg) {
+  holdV = gbHold(cfg); pinIds = gbPins(cfg);
+  document.querySelectorAll('#holdSeg button').forEach(b => b.classList.toggle('on', b.dataset.v === holdV));
+  document.getElementById('holdHint').textContent = HOLD_HINT[holdV] + ' · 📌고정한 메시지는 내릴 때까지 남아요';
+  for (const [id, a] of airCards) setPinUi(a, pinIds.includes(id));
+}
+document.querySelectorAll('#holdSeg button').forEach(b => b.onclick = async () => {
+  const v = b.dataset.v; if (v === holdV) return;
+  try { await Relay.setConfig('wall_hold', v); renderHold({ wall_hold: v, wall_pin: JSON.stringify(pinIds) }); toast('머무는 시간: ' + GB_HOLDS[v] + (v === 'keep' ? ' (내리기 전까지 계속)' : '')); }
+  catch (e) { toast('전환 실패: ' + e.message + (STAFF_KEY ? '' : ' (스태프 키 필요)')); }
+});
+async function savePins(next) {
+  next = [...new Set(next)].filter(id => onAirIds.includes(id)); // 외벽에 없는 건 정리
+  await Relay.setConfig('wall_pin', JSON.stringify(next));
+  renderHold({ wall_hold: holdV, wall_pin: JSON.stringify(next) });
+}
+const airCards = new Map(); // id → {el, url}
+const sideName = s => s === 'L' ? '왼쪽 벽' : s === 'R' ? '오른쪽 벽' : '외벽';
+function setPinUi(a, on) { a.el.classList.toggle('pinned', on); a.el.querySelector('.pin').textContent = on ? '📌 고정됨' : '📌 고정'; }
+function renderAir(playing) {
+  onAirIds = playing.map(x => x.id);
+  document.getElementById('n-air').textContent = playing.length;
+  const box = document.getElementById('airList'), ids = new Set(onAirIds);
+  for (const [id, a] of airCards) if (!ids.has(id)) { if (a.url) URL.revokeObjectURL(a.url); a.el.remove(); airCards.delete(id); }
+  for (const x of playing) {
+    let a = airCards.get(x.id);
+    if (!a) {
+      const el = document.createElement('div'); el.className = 'ac';
+      const isPhoto = String(x.mime || '').startsWith('image');
+      el.innerHTML = `${isPhoto ? '<img class="th" alt="">' : '<video class="th" muted loop playsinline autoplay></video>'}
+        <div class="bd"><div class="am"></div><div class="at"></div><div class="ab"><button class="pin"></button><button class="down">내리기</button></div></div>`;
+      el.querySelector('.am').textContent = x.message || '(문구 없음)';
+      a = { el, url: '', it: x }; airCards.set(x.id, a);
+      el.querySelector('.pin').onclick = async () => {
+        const on = !pinIds.includes(x.id);
+        try { await savePins(on ? [...pinIds, x.id] : pinIds.filter(i => i !== x.id)); toast(on ? '고정했어요 — 내리기 전까지 외벽에 남아요' : '고정을 풀었어요 — 머무는 시간에 맞춰 내려가요'); }
+        catch (e) { toast('고정 실패: ' + e.message); }
+      };
+      el.querySelector('.down').onclick = () => takeDown([x.id]);
+      Relay.getFile(x.id).then(blob => { if (!airCards.has(x.id)) return; a.url = URL.createObjectURL(blob); el.querySelector('.th').src = a.url; }).catch(() => {});
+      box.appendChild(el);
+    }
+    a.it = x; setPinUi(a, pinIds.includes(x.id));
+  }
+  box.querySelector('.airEmpty')?.remove();
+  if (!playing.length && !box.querySelector('.airEmpty')) box.innerHTML = '<div class="airEmpty">지금 외벽에 떠 있는 메시지가 없어요</div>';
+  tickAir();
+}
+function tickAir() {
+  const now = Date.now();
+  for (const a of airCards.values()) {
+    const sec = a.it.updatedAt ? Math.max(0, Math.round((now - a.it.updatedAt) / 1000)) : null;
+    a.el.querySelector('.at').textContent = sideName(a.it.side) + (sec === null ? '' : ` · ${sec < 60 ? sec + '초' : Math.floor(sec / 60) + '분 ' + (sec % 60) + '초'}째`) + ` · #${a.it.id}`;
+  }
+}
+setInterval(tickAir, 1000);
+async function takeDown(ids) {
+  for (const id of ids) airCards.get(id)?.el.classList.add('gone');
+  const res = await Promise.allSettled(ids.map(id => Relay.setStatus(id, 'played', airCards.get(id)?.it.side || '')));
+  const bad = res.filter(r => r.status === 'rejected');
+  toast(bad.length ? '내리기 실패: ' + bad[0].reason.message : ids.length > 1 ? `${ids.length}개를 내리고 파기했어요` : '외벽에서 내리고 파기했어요');
+  if (pinIds.some(id => ids.includes(id))) savePins(pinIds.filter(id => !ids.includes(id))).catch(() => {});
+  refresh();
+}
+(() => { // 모두 내리기: 2초 안에 두 번 눌러야 실행
+  const b = document.getElementById('dropAll'); let armT = 0;
+  b.onclick = () => {
+    if (!onAirIds.length) { toast('지금 외벽에 떠 있는 메시지가 없어요'); return; }
+    if (!b.classList.contains('armed')) { b.classList.add('armed'); toast('한 번 더 누르면 외벽의 메시지를 모두 내리고 파기해요'); clearTimeout(armT); armT = setTimeout(() => b.classList.remove('armed'), 2000); return; }
+    b.classList.remove('armed'); clearTimeout(armT); takeDown([...onAirIds]);
+  };
+})();
 
 refresh();
 const live = Relay.subscribe ? Relay.subscribe(refresh) : false; // 실시간 알림 지원 시 즉시 갱신
