@@ -46,9 +46,42 @@ const GB_LAYOUTS = (() => {
     },
   };
 })();
-const GB_LAYOUT_DEFAULT = { 2: 'rows', 3: 'top1', 4: 'grid' };
-function gbLayoutSel(cfg) { let sel = {}; try { sel = JSON.parse((cfg && cfg.wall_layout) || '{}') || {}; } catch (e) {} 
-  const out = {}; for (const n of [2, 3, 4]) out[n] = sel[n] && GB_LAYOUTS[n][sel[n]] ? sel[n] : GB_LAYOUT_DEFAULT[n]; return out; }
+// ===== 창 5~10개 + 모든 개수의 '크고 작은 칸 섞기' 배치: 영역을 반씩 잘라 나가며 칸을 만듦 (겹침·빈틈 없음) =====
+const GB_MAX = 10;
+function gbRng(seed) { let a = seed >>> 0; return () => { a = (a + 0x6D2B79F5) >>> 0; let t = a; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
+// style: even(고르게) · hero(크게 하나 + 나머지) · mosaic(크기 섞기, seed마다 다름)
+function gbGenLayout(n, style, seed) {
+  const X = 24, Y = 24, W = 1032, H = 1666, G = 20, MIN = n <= 4 ? 300 : n <= 7 ? 240 : 200;
+  for (let tryN = 0; tryN < 60; tryN++) {
+    const rng = gbRng((seed || 1) * 7919 + tryN * 104729 + n * 31), out = [];
+    const rec = (x, y, w, h, m, depth) => {
+      if (m === 1) { out.push([x, y, w, h]); return; }
+      let k, share;
+      if (style === 'hero' && depth === 0) { k = 1; share = m <= 3 ? .56 : m <= 6 ? .48 : .4; }
+      else if (style === 'even' || (style === 'hero' && depth > 0)) { k = Math.floor(m / 2); share = k / m; }
+      else { k = 1 + Math.floor(rng() * (m - 1)); share = Math.min(.78, Math.max(.22, (k / m) * (.7 + rng() * .6))); }
+      const r = w / h, stack = r < .8 ? true : r > 1.25 ? false : rng() < .5; // 길쭉한 쪽을 자름
+      if (stack) { const h1 = Math.round((h - G) * share); rec(x, y, w, h1, k, depth + 1); rec(x, y + h1 + G, w, h - h1 - G, m - k, depth + 1); }
+      else { const w1 = Math.round((w - G) * share); rec(x, y, w1, h, k, depth + 1); rec(x + w1 + G, y, w - w1 - G, h, m - k, depth + 1); }
+    };
+    rec(X, Y, W, H, n, 0);
+    const ok = out.every(([, , w, h]) => w >= MIN && h >= MIN && w / h < 3.2 && h / w < 3.2);
+    if (ok || tryN === 59) { if (style === 'hero') out.sort((a, b) => b[2] * b[3] - a[2] * a[3]); return out; } // 큰 칸이 1번(가장 먼저 뜬 메시지)
+  }
+}
+for (let n = 2; n <= GB_MAX; n++) {
+  const L = GB_LAYOUTS[n] = GB_LAYOUTS[n] || {};
+  if (n >= 4) L.hero = { name: '크게 하나 + 나머지', a: gbGenLayout(n, 'hero', 1) };
+  if (n >= 5) L.even = { name: '고르게', a: gbGenLayout(n, 'even', 1) };
+  L.mosaicA = { name: '크기 섞기 A', a: gbGenLayout(n, 'mosaic', 3) };
+  L.mosaicB = { name: '크기 섞기 B', a: gbGenLayout(n, 'mosaic', 11) };
+}
+// 레이아웃 셔플: 켜 두면 일정 시간마다 새 '크기 섞기' 배치로 바뀜. 시각 기준으로 정해서 외벽·미리보기가 같은 배치를 그림
+const GB_SHUFFLE_MS = 20000;
+function gbShuffleLayout(n, side) { const k = Math.floor(Date.now() / GB_SHUFFLE_MS); return gbGenLayout(n, 'mosaic', k * 13 + (side === 'R' ? 7 : 1)); }
+const GB_LAYOUT_DEFAULT = { 2: 'rows', 3: 'top1', 4: 'top1', 5: 'hero', 6: 'hero', 7: 'hero', 8: 'hero', 9: 'hero', 10: 'hero' };
+function gbLayoutSel(cfg) { let sel = {}; try { sel = JSON.parse((cfg && cfg.wall_layout) || '{}') || {}; } catch (e) {}
+  const out = {}; for (let n = 2; n <= GB_MAX; n++) out[n] = sel[n] && GB_LAYOUTS[n][sel[n]] ? sel[n] : GB_LAYOUT_DEFAULT[n]; return out; }
 
 function supabaseRelay(url, key, staffKey) {
   const sb = window.supabase.createClient(url, key, { auth: { persistSession: false } });
@@ -226,7 +259,7 @@ function localRelay() {
 }
 
 const GB_BUILD = '__BUILD__'; // 빌드 버전 (build_repo.py가 '월일-시분'으로 채움) — 콘솔이 외벽 화면 버전과 비교
-const DEFAULT_CONFIG = { capture_mode: 'both', review_mode: 'on', wall_multi: '1', wall_layout: '{}', wall_hold: '10', wall_pin: '[]' }; // review_mode: on(검수) | off(검수 없이 바로 송출)
+const DEFAULT_CONFIG = { capture_mode: 'both', review_mode: 'on', wall_multi: '1', wall_layout: '{}', wall_hold: '10', wall_pin: '[]', wall_shuffle: 'off' }; // review_mode: on(검수) | off(검수 없이 바로 송출)
 // 외벽에 머무는 시간 (검수 콘솔 「머무는 시간」): '10' · '30' · '60'초, 'keep' = 계속 (다음 사람이 기다릴 때만 가장 오래된 것부터 교대)
 const GB_HOLDS = { '10': '10초', '30': '30초', '60': '1분', keep: '계속' };
 function gbHold(cfg) { const v = String((cfg && cfg.wall_hold) || '10'); return GB_HOLDS[v] ? v : '10'; }

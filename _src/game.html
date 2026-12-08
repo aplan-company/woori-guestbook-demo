@@ -484,11 +484,11 @@ async function preload() {
   }
 }
 
-// 동시 송출 설정 (검수 콘솔 「동시 송출」): '1' 기본 · '2'~'4' 벽마다 최대 N개 · 'auto' 대기 인원에 따라 1~4개
+// 동시 송출 설정 (검수 콘솔 「동시 송출」): '1' 기본 · '2'~'10' 벽마다 최대 N개 · 'auto' 대기 인원에 따라 1~10개
 let multiMode = '1';
 function wallCap() {
-  if (multiMode === 'auto') { const b = queue.length + pendingList.length; return b <= 1 ? 1 : b <= 3 ? 2 : b <= 6 ? 3 : 4; }
-  return Math.max(1, Math.min(4, +multiMode || 1));
+  if (multiMode === 'auto') { const b = queue.length + pendingList.length; return b <= 1 ? 1 : b <= 3 ? 2 : b <= 6 ? 3 : b <= 10 ? 4 : b <= 14 ? 6 : b <= 20 ? 8 : 10; }
+  return Math.max(1, Math.min(GB_MAX, +multiMode || 1));
 }
 // ===== 외벽에 머무는 시간 (검수 콘솔 「머무는 시간」 · 📌고정 · 내리기) =====
 // '10'·'30'·'60': 그 시간만큼 보여 준 뒤 내려감(영상은 반복 재생, 한 바퀴가 끝나는 시점에) · 'keep': 계속 띄워 두고,
@@ -542,7 +542,8 @@ function schedule() {
 // ===== 동시 송출 창 =====
 // 창 개수별 배치: 검수 콘솔 「배치」에서 고른 후보 (GB_LAYOUTS — 콘솔과 공통 정의)
 let layoutSel = gbLayoutSel({});
-const slotsFor = n => n <= 1 ? GB_LAYOUTS[1].full.a : GB_LAYOUTS[n][layoutSel[n]].a;
+let shuffleOn = false; // 검수 콘솔 「레이아웃 셔플」: 켜면 20초마다 새 배치로 (창은 새 자리로 미끄러져 이동)
+const slotsFor = (n, side) => n <= 1 ? GB_LAYOUTS[1].full.a : shuffleOn ? gbShuffleLayout(n, side) : GB_LAYOUTS[n][layoutSel[n]].a;
 function fitCardMsg(el, text, w) {
   el.textContent = text || ''; if (!text) return;
   const maxW = w - 80; el.style.width = maxW + 'px'; el.style.right = 'auto'; // 목표 칸 폭 기준으로 맞춤 (이동 중 크기와 무관)
@@ -604,9 +605,9 @@ let lastCT = performance.now();
   const dt = Math.min(.05, (now - lastCT) / 1000), t = now / 1000; lastCT = now;
   for (const p of panels) {
     if (!p.cards.length) continue;
-    const n = Math.min(4, p.cards.length), L = slotsFor(n);
+    const n = Math.min(GB_MAX, p.cards.length), L = slotsFor(n, p.side);
     p.cards.forEach((c, slot) => {
-      const tr = L[Math.min(slot, 3)], age = (now - c.born) / 1000;
+      const tr = L[Math.min(slot, L.length - 1)], age = (now - c.born) / 1000;
       if (!c.r) c.r = tr.slice(); // 처음엔 자기 칸에서 바로 시작
       const k = Math.min(1, dt * 6); // 칸이 바뀌면 빠르게 미끄러져 재배치 (겹치는 순간 최소화)
       for (let q = 0; q < 4; q++) c.r[q] += (tr[q] - c.r[q]) * k;
@@ -715,12 +716,12 @@ addEventListener('keydown', e => {
   if (k === 'r' && e.shiftKey) { lights = 0; try { localStorage.setItem(LS_KEY, 0); } catch (err) {} renderLights(false); } // Shift+R: 모인 빛 초기화
 });
 setInterval(() => {
-  hud.textContent = `v${GB_BUILD}  mode: ${Relay.mode}${paused ? '  [일시정지]' : ''}  multi: ${multiMode}(cap ${wallCap()}) hold: ${holdMode} pin: ${pins.size} layout: ${layoutSel[2]}/${layoutSel[3]}/${layoutSel[4]}  lights: ${lights} (Shift+R 초기화)\nreview: ${reviewOff ? 'OFF(바로 송출)' : 'ON'}  queue: ${queue.length}  pending: ${pendingList.length}  ready: ${ready.size}  played: ${played}\n` +
+  hud.textContent = `v${GB_BUILD}  mode: ${Relay.mode}${paused ? '  [일시정지]' : ''}  multi: ${multiMode}(cap ${wallCap()}) hold: ${holdMode} pin: ${pins.size} layout: ${shuffleOn ? 'SHUFFLE' : Object.values(layoutSel).join('/')}  lights: ${lights} (Shift+R 초기화)\nreview: ${reviewOff ? 'OFF(바로 송출)' : 'ON'}  queue: ${queue.length}  pending: ${pendingList.length}  ready: ${ready.size}  played: ${played}\n` +
     panels.map(p => `${p.side}: ${p.item ? '#' + p.item.id : p.cards.length ? p.cards.length + '창' : '-'}`).join('  ') + (lastErr ? `\nerr: ${lastErr}` : '');
 }, 500);
 
 function applyReview(c) { const was = reviewOff; reviewOff = (c && c.review_mode) === 'off'; if (reviewOff && !was) poll(); applyMulti(c); checkReload(c); }
-function applyMulti(c) { holdMode = gbHold(c); pins = new Set(gbPins(c)); layoutSel = gbLayoutSel(c); const v = String((c && c.wall_multi) || '1'); if (v !== multiMode) { multiMode = v; schedule(); } }
+function applyMulti(c) { shuffleOn = (c && c.wall_shuffle) === 'on'; holdMode = gbHold(c); pins = new Set(gbPins(c)); layoutSel = gbLayoutSel(c); const v = String((c && c.wall_multi) || '1'); if (v !== multiMode) { multiMode = v; schedule(); } }
 // 검수 콘솔의 「송출 화면 새로고침」: wall_reload 값이 바뀌면 재생 중이던 항목을 마무리(파기)하고 새로고침
 let reloadMark, reloading = false;
 async function checkReload(c) {
