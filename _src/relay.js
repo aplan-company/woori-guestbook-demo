@@ -55,7 +55,7 @@ function supabaseRelay(url, key, staffKey) {
   const BUCKET = 'guestbook';
   const paths = new Map(); // id → 저장소 경로 (목록 조회 때 기억)
   const toItem = (r) => ({ id: r.id, createdAt: Date.parse(r.created_at), status: r.status, mime: r.mime,
-    message: r.message || '', side: r.side || '' });
+    message: r.message || '', side: r.side || '', updatedAt: Date.parse(r.updated_at) || 0 });
   const fail = (e, fallback) => {
     const msg = (e && e.message) || fallback || '요청 실패';
     if (msg === 'unauthorized' && typeof gbStaffGate === 'function' && gbStaffGate.enabled) gbStaffGate(true); // 키가 틀리면 입력창
@@ -224,7 +224,12 @@ function localRelay() {
   };
 }
 
-const DEFAULT_CONFIG = { capture_mode: 'both', review_mode: 'on', wall_multi: '1', wall_layout: '{}' }; // review_mode: on(검수) | off(검수 없이 바로 송출)
+const DEFAULT_CONFIG = { capture_mode: 'both', review_mode: 'on', wall_multi: '1', wall_layout: '{}', wall_hold: '10', wall_pin: '[]' }; // review_mode: on(검수) | off(검수 없이 바로 송출)
+// 외벽에 머무는 시간 (검수 콘솔 「머무는 시간」): '10' · '30' · '60'초, 'keep' = 계속 (다음 사람이 기다릴 때만 가장 오래된 것부터 교대)
+const GB_HOLDS = { '10': '10초', '30': '30초', '60': '1분', keep: '계속' };
+function gbHold(cfg) { const v = String((cfg && cfg.wall_hold) || '10'); return GB_HOLDS[v] ? v : '10'; }
+// 고정(📌)된 메시지 id 목록: 머무는 시간과 상관없이 스태프가 내릴 때까지 외벽에 남음
+function gbPins(cfg) { try { const a = JSON.parse((cfg && cfg.wall_pin) || '[]'); return Array.isArray(a) ? a.map(String) : []; } catch (e) { return []; } }
 function mimeExt(m) { return m.includes('mp4') ? 'mp4' : m.includes('webm') ? 'webm' : m.includes('png') ? 'png' : m.includes('webp') ? 'webp' : m.includes('jpeg') || m.includes('jpg') ? 'jpg' : 'bin'; }
 
 function blobToBase64(blob) {

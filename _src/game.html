@@ -219,8 +219,7 @@ if (!Relay) { document.body.innerHTML = '<p style="color:#fff;font:20px sans-ser
 // ===== 송출 설정 =====
 const PANEL_W = 1080, PANEL_H = 1920;   // 벽 한 면 해상도 (MadMapper에서 좌/우로 잘라 매핑)
 const SIDES = ['L', 'R'];               // 서예박물관 좌·우 외벽
-const LOOPS = 2;                        // 한 영상 반복 횟수 (5초 × 2 = 약 10초)
-const PHOTO_MS = 10000;                 // 사진 표시 시간
+// 한 메시지가 외벽에 머무는 시간은 검수 콘솔 「머무는 시간」(기본 10초 = 5초 영상 2회)에서 정함
 const POLL_MS = 1500;
 const PRELOAD = 4;                      // 미리 받아둘 영상 수 (검수 대기 포함)
 
@@ -288,7 +287,7 @@ const panels = SIDES.map((side, idx) => {
         <div class="rows">
           <div class="row" style="--r:0"><div class="n">1</div><div><b>광장 QR을 찍어요</b><span>앱 설치 없이 바로 열려요</span></div></div>
           <div class="row" style="--r:1"><div class="n">2</div><div><b>한마디 + 셀피 5초</b><span>영상이 어려우면 사진도 OK</span></div></div>
-          <div class="row" style="--r:2"><div class="n">3</div><div><b>1~2분 뒤 이 벽에</b><span>확인 후 약 10초간 크게 나와요</span></div></div>
+          <div class="row" style="--r:2"><div class="n">3</div><div><b>1~2분 뒤 이 벽에</b><span>확인 후 이 벽에 크게 나와요</span></div></div>
         </div>
         <div class="howq"><div class="qr">${QR}</div>지금 바로<br>찍어 보세요</div>
       </div>
@@ -436,13 +435,17 @@ async function poll() {
   if (polling) { pollAgain = true; return; }
   polling = true;
   try {
-    const items = await Relay.list('pending,approved');
+    const items = await Relay.list('pending,approved,playing');
     const active = new Set(items.map(x => x.id));
+    const alive = new Set(items.filter(x => x.status === 'approved' || x.status === 'playing').map(x => x.id));
     for (const it of items) {
       if (it.status === 'pending' && reviewOff && !autoOk.has(it.id)) { autoOk.add(it.id); it.status = 'approved'; Relay.setStatus(it.id, 'approved').catch(() => autoOk.delete(it.id)); }
       if (it.status === 'approved' && !seen.has(it.id)) { seen.add(it.id); queue.push(it); }
     }
     pendingList = items.filter(x => x.status === 'pending');
+    // 검수 콘솔에서 「내리기」(송출 완료·파기) 된 항목: 외벽에서 바로 내리고, 대기열에서도 뺌
+    for (const e of onAir.values()) if (!e.done && !alive.has(e.id)) { e.remote = true; e.finish(); }
+    for (let i = queue.length - 1; i >= 0; i--) if (!alive.has(queue[i].id)) queue.splice(i, 1);
     // 반려되었거나 사라진 항목의 미리 받은 영상은 즉시 폐기
     for (const [id, url] of ready) if (!active.has(id) && !queue.some(q => q.id === id)) { URL.revokeObjectURL(url); ready.delete(id); }
     lastErr = '';
@@ -474,6 +477,33 @@ function wallCap() {
   if (multiMode === 'auto') { const b = queue.length + pendingList.length; return b <= 1 ? 1 : b <= 3 ? 2 : b <= 6 ? 3 : 4; }
   return Math.max(1, Math.min(4, +multiMode || 1));
 }
+// ===== 외벽에 머무는 시간 (검수 콘솔 「머무는 시간」 · 📌고정 · 내리기) =====
+// '10'·'30'·'60': 그 시간만큼 보여 준 뒤 내려감(영상은 반복 재생, 한 바퀴가 끝나는 시점에) · 'keep': 계속 띄워 두고,
+// 다음 사람이 기다리는데 빈 칸이 없을 때만 가장 오래 떠 있던 것부터 교대. 고정된 메시지는 스태프가 내릴 때까지 남음
+let holdMode = '10', pins = new Set();
+const onAir = new Map(); // id → { id, isPhoto, start, done, wantEnd, remote, finish }
+const MIN_SHOW = 10000;  // 계속 모드에서 교대되기 전 최소 노출 시간
+const holdMs = () => holdMode === 'keep' ? Infinity : (+holdMode || 10) * 1000;
+function shouldEnd(e) {
+  if (e.wantEnd) return true;
+  if (pins.has(e.id)) return false;
+  return performance.now() - e.start + 600 >= holdMs();
+}
+function hasFreeSlot() {
+  const cap = wallCap();
+  return cap === 1 ? panels.some(p => !p.busy && !p.cards.length) : panels.some(p => !p.busy && p.cards.length < cap);
+}
+setInterval(() => {
+  if (paused) return;
+  for (const e of onAir.values()) if (e.start && !e.done && e.isPhoto && shouldEnd(e)) e.finish(); // 사진은 시간이 되면 바로
+  // 기다리는 사람이 있는데 빈 칸이 없으면: 고정 안 된 것 중 가장 오래 떠 있던 것 하나를 교대 (한 번에 하나씩)
+  if (!queue.some(x => ready.has(x.id)) || hasFreeSlot()) return;
+  const list = [...onAir.values()];
+  if (list.some(e => e.done || e.wantEnd)) return;
+  const now = performance.now();
+  const v = list.filter(e => e.start && !pins.has(e.id) && now - e.start >= Math.min(MIN_SHOW, holdMs())).sort((a, b) => a.start - b.start)[0];
+  if (v) { v.wantEnd = true; if (v.isPhoto) v.finish(); } // 영상은 지금 바퀴가 끝나면 내려감
+}, 300);
 const SPAWN_GAP = 1400; // 한 벽에 창이 연달아 열릴 때 최소 간격 (한꺼번에 튀어나오지 않게)
 let spawnT = 0;
 function schedule() {
@@ -516,30 +546,33 @@ function spawnCard(p, it) {
   const url = ready.get(it.id); ready.delete(it.id);
   const video = el.querySelector('video'), img = el.querySelector('img');
   const isPhoto = String(it.mime || '').startsWith('image');
-  let guard, count = 0, done = false;
-  const show = () => { el.classList.add('shown'); setTimeout(() => cardBurst(p, c), 500); };
+  let guard, done = false;
+  const air = { id: it.id, isPhoto, start: 0, done: false, wantEnd: false, remote: false };
+  onAir.set(it.id, air);
+  const show = () => { air.start = performance.now(); el.classList.add('shown'); setTimeout(() => cardBurst(p, c), 500); };
   const finish = () => {
-    if (done) return; done = true; clearTimeout(guard);
+    if (done) return; done = true; air.done = true; clearTimeout(guard);
     c.leaving = performance.now();
-    Relay.setStatus(it.id, 'played', p.side).catch(() => {}); // → 중간지점에서 즉시 파기
+    if (!air.remote) Relay.setStatus(it.id, 'played', p.side).catch(() => {}); // → 중간지점에서 즉시 파기 (콘솔에서 내린 건 이미 처리됨)
     played++; lights++; try { localStorage.setItem(LS_KEY, lights); } catch (e) {}
     setTimeout(() => { // 다 줄어든 뒤에 빠져서, 남은 창이 그 자리를 채움 (겹치지 않게)
       el.remove(); video.removeAttribute('src'); video.load(); img.removeAttribute('src'); URL.revokeObjectURL(url);
+      if (onAir.get(it.id) === air) onAir.delete(it.id);
       p.cards.splice(p.cards.indexOf(c), 1);
       if (!p.cards.length) { p.el.classList.remove('multi'); replayIdleText(p); }
       schedule();
     }, 1000);
   };
   if (isPhoto) {
-    el.classList.add('photo'); img.onload = () => { show(); clearTimeout(guard); guard = setTimeout(finish, PHOTO_MS); };
-    img.onerror = finish; img.src = url; guard = setTimeout(finish, PHOTO_MS + 5000);
+    el.classList.add('photo'); img.onload = () => { show(); clearTimeout(guard); }; // 내려가는 시점은 머무는 시간 타이머가 정함
+    img.onerror = finish; img.src = url; guard = setTimeout(() => { if (!air.start) finish(); }, 5000);
   } else {
     video.src = url; const start = () => video.play().catch(() => {});
-    video.onloadeddata = () => { show(); start(); };
-    video.onended = () => { count++; if (count < LOOPS) { video.currentTime = 0; start(); } else finish(); };
-    guard = setTimeout(finish, 15000 * LOOPS);
+    video.onloadeddata = () => { clearTimeout(guard); show(); start(); };
+    video.onended = () => { if (shouldEnd(air)) finish(); else { video.currentTime = 0; start(); } }; // 한 바퀴마다 계속 띄울지 확인
+    guard = setTimeout(() => { if (!air.start) finish(); }, 15000); // 영상이 안 열리면 건너뜀
   }
-  c.finish = finish;
+  c.finish = finish; air.finish = finish;
   p.cards.push(c); p.lastSpawn = now;
   Relay.setStatus(it.id, 'playing', p.side).catch(() => {});
   preload();
@@ -579,38 +612,40 @@ let lastCT = performance.now();
 function play(p, it) {
   p.busy = true; p.item = it; clearTimeout(p.scT);
   const url = ready.get(it.id); ready.delete(it.id);
-  let count = 0;
   setMessage(p, it.message || '');
   const isPhoto = String(it.mime || '').startsWith('image');
-  const goLive = () => { p.el.classList.add('live'); soften(p, 800); setTimeout(() => burst(p), 900); };
+  const air = { id: it.id, isPhoto, start: 0, done: false, wantEnd: false, remote: false, finish: () => finish() };
+  onAir.set(it.id, air);
+  const goLive = () => { air.start = performance.now(); p.el.classList.add('live'); soften(p, 800); setTimeout(() => burst(p), 900); };
   let guard;
   if (isPhoto) { // 사진: 천천히 다가가는 연출로 일정 시간 표시
     p.el.classList.add('isPhoto');
-    p.img.onload = () => { goLive(); clearTimeout(guard); guard = setTimeout(finish, PHOTO_MS); };
+    p.img.onload = () => { goLive(); clearTimeout(guard); }; // 내려가는 시점은 머무는 시간 타이머가 정함
     p.img.onerror = () => finish();
     p.img.src = url;
-    guard = setTimeout(finish, PHOTO_MS + 5000);
+    guard = setTimeout(() => { if (!air.start) finish(); }, 5000);
   } else {
     p.el.classList.remove('isPhoto');
     p.video.src = url;
     const start = () => p.video.play().catch(() => {});
-    p.video.onloadeddata = () => { goLive(); start(); };
-    p.video.onended = () => { count++; if (count < LOOPS) { p.video.currentTime = 0; start(); } else finish(); };
-    guard = setTimeout(finish, 15000 * LOOPS); // 재생 오류 대비 안전장치
+    p.video.onloadeddata = () => { clearTimeout(guard); goLive(); start(); };
+    p.video.onended = () => { if (shouldEnd(air)) finish(); else { p.video.currentTime = 0; start(); } }; // 한 바퀴마다 계속 띄울지 확인
+    guard = setTimeout(() => { if (!air.start) finish(); }, 15000); // 영상이 안 열리면 건너뜀
   }
   Relay.setStatus(it.id, 'playing', p.side).catch(() => {});
   let doneOnce = false;
   function finish() {
-    if (doneOnce) return; doneOnce = true;
+    if (doneOnce) return; doneOnce = true; air.done = true;
     clearTimeout(guard);
     p.el.classList.add('out'); p.el.classList.remove('soft');
-    Relay.setStatus(it.id, 'played', p.side).catch(() => {}); // → 중간지점에서 즉시 파기
+    if (!air.remote) Relay.setStatus(it.id, 'played', p.side).catch(() => {}); // → 중간지점에서 즉시 파기 (콘솔에서 내린 건 이미 처리됨)
     played++;
     lights++; try { localStorage.setItem(LS_KEY, lights); } catch (e) {} // 송출 수 기록만 (화면 표시 없음)
     setTimeout(() => {
       p.el.classList.remove('live', 'out', 'isPhoto'); replayIdleText(p);
       p.video.removeAttribute('src'); p.video.load(); p.img.removeAttribute('src');
       URL.revokeObjectURL(url);
+      if (onAir.get(it.id) === air) onAir.delete(it.id);
       p.busy = false; p.item = null;
       schedule();
     }, 1300);
@@ -628,12 +663,12 @@ addEventListener('keydown', e => {
   if (k === 'r' && e.shiftKey) { lights = 0; try { localStorage.setItem(LS_KEY, 0); } catch (err) {} renderLights(false); } // Shift+R: 모인 빛 초기화
 });
 setInterval(() => {
-  hud.textContent = `mode: ${Relay.mode}${paused ? '  [일시정지]' : ''}  multi: ${multiMode}(cap ${wallCap()}) layout: ${layoutSel[2]}/${layoutSel[3]}/${layoutSel[4]}  lights: ${lights} (Shift+R 초기화)\nreview: ${reviewOff ? 'OFF(바로 송출)' : 'ON'}  queue: ${queue.length}  pending: ${pendingList.length}  ready: ${ready.size}  played: ${played}\n` +
+  hud.textContent = `mode: ${Relay.mode}${paused ? '  [일시정지]' : ''}  multi: ${multiMode}(cap ${wallCap()}) hold: ${holdMode} pin: ${pins.size} layout: ${layoutSel[2]}/${layoutSel[3]}/${layoutSel[4]}  lights: ${lights} (Shift+R 초기화)\nreview: ${reviewOff ? 'OFF(바로 송출)' : 'ON'}  queue: ${queue.length}  pending: ${pendingList.length}  ready: ${ready.size}  played: ${played}\n` +
     panels.map(p => `${p.side}: ${p.item ? '#' + p.item.id : p.cards.length ? p.cards.length + '창' : '-'}`).join('  ') + (lastErr ? `\nerr: ${lastErr}` : '');
 }, 500);
 
 function applyReview(c) { const was = reviewOff; reviewOff = (c && c.review_mode) === 'off'; if (reviewOff && !was) poll(); applyMulti(c); checkReload(c); }
-function applyMulti(c) { layoutSel = gbLayoutSel(c); const v = String((c && c.wall_multi) || '1'); if (v !== multiMode) { multiMode = v; schedule(); } }
+function applyMulti(c) { holdMode = gbHold(c); pins = new Set(gbPins(c)); layoutSel = gbLayoutSel(c); const v = String((c && c.wall_multi) || '1'); if (v !== multiMode) { multiMode = v; schedule(); } }
 // 검수 콘솔의 「송출 화면 새로고침」: wall_reload 값이 바뀌면 재생 중이던 항목을 마무리(파기)하고 새로고침
 let reloadMark, reloading = false;
 async function checkReload(c) {
