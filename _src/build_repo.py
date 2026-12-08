@@ -1,7 +1,9 @@
 import os
 here=os.path.dirname(os.path.abspath(__file__)); root=os.path.dirname(here)
+import datetime
 R=open(os.path.join(here,'relay.js')).read()
+BUILD=(datetime.datetime.now(datetime.timezone(datetime.timedelta(hours=9)))).strftime('%m%d-%H%M')  # 화면 구석 버전 표시 (한국 시간 빌드 시각)
 for f in ['mobile.html','console.html','game.html']:
-    s=open(os.path.join(here,f)).read().replace('/*RELAY*/', R)
+    s=open(os.path.join(here,f)).read().replace('/*RELAY*/', R).replace('__BUILD__', BUILD)
     open(os.path.join(root,f),'w').write(s)
 print('built')
