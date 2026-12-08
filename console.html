@@ -101,6 +101,9 @@
   .hold button:hover { background:#dde9ff; }
   .hold button.on { background:var(--blue); color:#fff; box-shadow:0 6px 16px rgba(22,115,255,.3); }
   .airHd .hint { font-size:12px; color:var(--muted); }
+  .wallSt { font-size:12px; font-weight:700; padding:6px 11px; border-radius:999px; background:#e7f8ee; color:#11804a; }
+  .wallSt.warn { background:#fff1e6; color:#c25400; } .wallSt.bad { background:#ffe8ea; color:#d0263a; }
+  .ac .gone2 { display:none; font-size:11px; font-weight:700; color:#c25400; } .ac.ghost { opacity:.6; } .ac.ghost .gone2 { display:block; }
   .dropAll { margin-left:auto; border:0; cursor:pointer; font-size:13px; font-weight:700; padding:8px 14px; border-radius:999px; color:var(--red); background:#fff; box-shadow:0 0 0 1.5px rgba(255,77,94,.5) inset; }
   .dropAll.armed { color:#fff; background:var(--red); }
   .airList { display:flex; gap:12px; overflow-x:auto; padding:14px 2px 2px; }
@@ -149,6 +152,7 @@
   <div class="airHd"><b>지금 외벽에</b><span class="cnt" id="n-air">0</span>
     <div class="hold" id="holdSeg" title="승인된 메시지가 외벽에 머무는 시간이에요. 바꾸면 지금 떠 있는 것에도 바로 적용돼요"><span>머무는 시간</span><button data-v="10">10초</button><button data-v="30">30초</button><button data-v="60">1분</button><button data-v="keep">계속</button></div>
     <span class="hint" id="holdHint"></span>
+    <span class="wallSt" id="wallSt" title="외벽 송출 화면(송출 PC)이 보내는 신호예요">외벽 화면 확인 중…</span>
     <button class="dropAll" id="dropAll" title="외벽에 떠 있는 메시지를 모두 내리고 파기해요. 실수 방지를 위해 두 번 눌러야 실행돼요">모두 내리기</button></div>
   <div class="airList" id="airList"><div class="airEmpty">지금 외벽에 떠 있는 메시지가 없어요</div></div>
 </section>
@@ -389,6 +393,7 @@ function localRelay() {
   };
 }
 
+const GB_BUILD = '1208-1622'; // 빌드 버전 (build_repo.py가 '월일-시분'으로 채움) — 콘솔이 외벽 화면 버전과 비교
 const DEFAULT_CONFIG = { capture_mode: 'both', review_mode: 'on', wall_multi: '1', wall_layout: '{}', wall_hold: '10', wall_pin: '[]' }; // review_mode: on(검수) | off(검수 없이 바로 송출)
 // 외벽에 머무는 시간 (검수 콘솔 「머무는 시간」): '10' · '30' · '60'초, 'keep' = 계속 (다음 사람이 기다릴 때만 가장 오래된 것부터 교대)
 const GB_HOLDS = { '10': '10초', '30': '30초', '60': '1분', keep: '계속' };
@@ -623,7 +628,7 @@ document.getElementById('layBtn').onclick = (e) => { e.stopPropagation(); const 
 document.getElementById('layPanel').onclick = (e) => e.stopPropagation();
 document.addEventListener('click', () => { document.getElementById('layPanel').classList.remove('on'); document.getElementById('layBtn').classList.remove('open'); });
 renderLayout({});
-const applyCfg = (c) => { renderMode(c); renderReview(c); renderMulti(c); renderLayout(c); renderHold(c); };
+const applyCfg = (c) => { renderMode(c); renderReview(c); renderMulti(c); renderLayout(c); renderHold(c); renderSeen(c); };
 Relay.getConfig && Relay.getConfig().then(applyCfg);
 Relay.subscribeConfig && Relay.subscribeConfig(applyCfg);
 setInterval(() => Relay.getConfig && Relay.getConfig().then(applyCfg).catch(() => {}), 15000);
@@ -663,7 +668,7 @@ function renderAir(playing) {
       const el = document.createElement('div'); el.className = 'ac' + (x.rear ? ' rear' : '');
       const isPhoto = String(x.mime || '').startsWith('image');
       el.innerHTML = `${isPhoto ? '<img class="th" alt="">' : '<video class="th" muted loop playsinline autoplay></video>'}
-        <div class="bd"><div class="am"></div><div class="at"></div><div class="ab"><button class="pin"></button><button class="down">내리기</button></div></div>`;
+        <div class="bd"><div class="am"></div><div class="at"></div><div class="gone2">외벽 화면에는 없어요 · 내려서 정리해 주세요</div><div class="ab"><button class="pin"></button><button class="down">내리기</button></div></div>`;
       el.querySelector('.am').textContent = x.message || '(문구 없음)';
       a = { el, url: '', it: x }; airCards.set(x.id, a);
       el.querySelector('.pin').onclick = async () => {
@@ -681,6 +686,20 @@ function renderAir(playing) {
   if (!playing.length && !box.querySelector('.airEmpty')) box.innerHTML = '<div class="airEmpty">지금 외벽에 떠 있는 메시지가 없어요</div>';
   tickAir();
 }
+// 외벽 화면 신호(wall_seen): 버전이 콘솔과 같은지, 최근에 신호가 왔는지, 지금 띄운 메시지가 무엇인지
+let wallSeen = null;
+function renderWallSt() {
+  const el = document.getElementById('wallSt'), w = wallSeen, age = w ? Date.now() - w.t : Infinity;
+  let cls = '', txt;
+  if (!w || age > 90000) { cls = 'bad'; txt = '외벽 화면 신호 없음 — 꺼져 있거나 예전 버전이에요. 「송출 화면 새로고침」을 눌러 주세요'; }
+  else if (w.v !== GB_BUILD) { cls = 'warn'; txt = `외벽 화면 버전이 달라요 (외벽 v${w.v} · 콘솔 v${GB_BUILD}) — 두 화면 모두 새로고침해 주세요`; }
+  else txt = `외벽 화면 연결됨 · v${w.v}`;
+  el.className = 'wallSt ' + cls; el.textContent = txt;
+  const fresh = w && age <= 90000, ids = new Set((w && w.ids) || []);
+  for (const [id, a] of airCards) a.el.classList.toggle('ghost', !!fresh && !ids.has(id) && Date.now() - (a.it.updatedAt || 0) > 15000);
+}
+function renderSeen(cfg) { try { wallSeen = JSON.parse((cfg && cfg.wall_seen) || 'null'); } catch (e) { wallSeen = null; } renderWallSt(); }
+setInterval(renderWallSt, 5000);
 function tickAir() {
   const now = Date.now();
   for (const a of airCards.values()) {

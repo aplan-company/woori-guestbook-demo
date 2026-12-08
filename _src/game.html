@@ -446,6 +446,10 @@ async function poll() {
   try {
     const items = await Relay.list('pending,approved,playing');
     const active = new Set(items.map(x => x.id));
+    // 이 화면이 막 켜졌을 때 이미 '송출 중'으로 남아 있는 건 예전 송출 화면이 꺼지면서 남긴 기록 → 송출 완료 처리(파기)
+    // (그대로 두면 콘솔 「지금 외벽에」에 실제로는 없는 메시지가 계속 떠 있음)
+    if (!poll.cleaned) { poll.cleaned = true;
+      for (const it of items) if (it.status === 'playing' && !onAir.has(it.id)) { it.status = 'played'; Relay.setStatus(it.id, 'played', it.side).catch(() => {}); } }
     const alive = new Set(items.filter(x => x.status === 'approved' || x.status === 'playing').map(x => x.id));
     for (const it of items) {
       if (it.status === 'pending' && reviewOff && !autoOk.has(it.id)) { autoOk.add(it.id); it.status = 'approved'; Relay.setStatus(it.id, 'approved').catch(() => autoOk.delete(it.id)); }
@@ -665,6 +669,17 @@ function play(p, it) {
   preload();
 }
 
+// ===== 외벽 화면 상태 알림: 버전·지금 띄운 메시지를 운영 설정(wall_seen)에 남김 → 검수 콘솔이 '예전 버전/꺼짐/외벽에 없음'을 알려 줌
+let seenSig = '', seenAt = 0;
+function reportSeen(force) {
+  if (PREVIEW) return;
+  const ids = [...onAir.values()].filter(e => !e.done).map(e => e.id).sort();
+  const sig = ids.join(','), now = Date.now();
+  if (!force && sig === seenSig && now - seenAt < 30000) return;
+  seenSig = sig; seenAt = now;
+  Relay.setConfig && Relay.setConfig('wall_seen', JSON.stringify({ v: GB_BUILD, t: now, ids, hold: holdMode })).catch(() => {});
+}
+setInterval(() => reportSeen(false), 1500);
 // ===== 미리보기 모드: 송출 중(playing) 목록을 벽(side)별로, 송출 시작 순서대로 따라 그림 =====
 let pvBusy = false;
 async function previewPoll() {
@@ -700,7 +715,7 @@ addEventListener('keydown', e => {
   if (k === 'r' && e.shiftKey) { lights = 0; try { localStorage.setItem(LS_KEY, 0); } catch (err) {} renderLights(false); } // Shift+R: 모인 빛 초기화
 });
 setInterval(() => {
-  hud.textContent = `mode: ${Relay.mode}${paused ? '  [일시정지]' : ''}  multi: ${multiMode}(cap ${wallCap()}) hold: ${holdMode} pin: ${pins.size} layout: ${layoutSel[2]}/${layoutSel[3]}/${layoutSel[4]}  lights: ${lights} (Shift+R 초기화)\nreview: ${reviewOff ? 'OFF(바로 송출)' : 'ON'}  queue: ${queue.length}  pending: ${pendingList.length}  ready: ${ready.size}  played: ${played}\n` +
+  hud.textContent = `v${GB_BUILD}  mode: ${Relay.mode}${paused ? '  [일시정지]' : ''}  multi: ${multiMode}(cap ${wallCap()}) hold: ${holdMode} pin: ${pins.size} layout: ${layoutSel[2]}/${layoutSel[3]}/${layoutSel[4]}  lights: ${lights} (Shift+R 초기화)\nreview: ${reviewOff ? 'OFF(바로 송출)' : 'ON'}  queue: ${queue.length}  pending: ${pendingList.length}  ready: ${ready.size}  played: ${played}\n` +
     panels.map(p => `${p.side}: ${p.item ? '#' + p.item.id : p.cards.length ? p.cards.length + '창' : '-'}`).join('  ') + (lastErr ? `\nerr: ${lastErr}` : '');
 }, 500);
 
