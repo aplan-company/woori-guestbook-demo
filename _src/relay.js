@@ -55,7 +55,7 @@ function supabaseRelay(url, key, staffKey) {
   const BUCKET = 'guestbook';
   const paths = new Map(); // id → 저장소 경로 (목록 조회 때 기억)
   const toItem = (r) => ({ id: r.id, createdAt: Date.parse(r.created_at), status: r.status, mime: r.mime,
-    message: r.message || '', side: r.side || '', updatedAt: Date.parse(r.updated_at) || 0 });
+    message: r.message || '', side: r.side || '', rear: /(^|\/)r_/.test(r.path || ''), updatedAt: Date.parse(r.updated_at) || 0 });
   const fail = (e, fallback) => {
     const msg = (e && e.message) || fallback || '요청 실패';
     if (msg === 'unauthorized' && typeof gbStaffGate === 'function' && gbStaffGate.enabled) gbStaffGate(true); // 키가 틀리면 입력창
@@ -63,9 +63,10 @@ function supabaseRelay(url, key, staffKey) {
   };
   return {
     mode: 'supabase',
-    async upload(blob, mime, message) {
+    async upload(blob, mime, message, opt = {}) {
       const ext = mimeExt(mime);
-      const path = (mime.startsWith('image') ? 'p/' : 'v/') + (crypto.randomUUID ? crypto.randomUUID() : Date.now() + '-' + Math.random().toString(36).slice(2)) + '.' + ext;
+      // 후면 카메라로 찍은 건 파일 이름 앞에 r_ → 외벽·콘솔에서 좌우 반전하지 않음
+      const path = (mime.startsWith('image') ? 'p/' : 'v/') + (opt.rear ? 'r_' : '') + (crypto.randomUUID ? crypto.randomUUID() : Date.now() + '-' + Math.random().toString(36).slice(2)) + '.' + ext;
       const up = await sb.storage.from(BUCKET).upload(path, blob, { contentType: mime, upsert: false });
       if (up.error) fail(up.error, '업로드 실패');
       const ins = await sb.from('guestbook').insert({ path, mime, message: String(message || '').slice(0, 20) }).select('id').single();
@@ -185,10 +186,10 @@ function localRelay() {
   const all = async () => rq((await store('readonly')).getAll());
   return {
     mode: 'local',
-    async upload(blob, mime, message) {
+    async upload(blob, mime, message, opt = {}) {
       const id = Math.random().toString(36).slice(2, 10);
       const now = Date.now();
-      await rq((await store('readwrite')).put({ id, createdAt: now, status: 'pending', blob, mime, message: String(message || '').slice(0, 20), side: '', updatedAt: now }));
+      await rq((await store('readwrite')).put({ id, createdAt: now, status: 'pending', blob, mime, message: String(message || '').slice(0, 20), side: '', rear: !!opt.rear, updatedAt: now }));
       return { ok: true, id };
     },
     async list(status) {

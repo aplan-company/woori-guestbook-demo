@@ -88,6 +88,10 @@
   .frame img { display:none; }
   .panel.isPhoto .frame img { display:block; animation: kb 11s ease-out forwards; } .panel.isPhoto .frame video { display:none; }
   @keyframes kb { from { transform:scaleX(-1) scale(1); } to { transform:scaleX(-1) scale(1.08); } }
+  @keyframes kbR { from { transform:scale(1); } to { transform:scale(1.08); } }
+  /* 후면 카메라로 찍은 건 좌우 반전 없이 */
+  .panel.rear .frame video, .mc.rear video { transform:none; }
+  .panel.rear.isPhoto .frame img, .mc.rear.photo img { animation-name:kbR; }
   .frame::after { content:""; position:absolute; inset:-30%; pointer-events:none; opacity:0;
     background:linear-gradient(115deg, transparent 42%, rgba(255,255,255,.6) 50%, transparent 58%); transform:translateX(-70%); }
   .panel.live .frame::after { animation: sweep 1.3s 1.1s ease-out 1; }
@@ -270,7 +274,7 @@ function supabaseRelay(url, key, staffKey) {
   const BUCKET = 'guestbook';
   const paths = new Map(); // id → 저장소 경로 (목록 조회 때 기억)
   const toItem = (r) => ({ id: r.id, createdAt: Date.parse(r.created_at), status: r.status, mime: r.mime,
-    message: r.message || '', side: r.side || '', updatedAt: Date.parse(r.updated_at) || 0 });
+    message: r.message || '', side: r.side || '', rear: /(^|\/)r_/.test(r.path || ''), updatedAt: Date.parse(r.updated_at) || 0 });
   const fail = (e, fallback) => {
     const msg = (e && e.message) || fallback || '요청 실패';
     if (msg === 'unauthorized' && typeof gbStaffGate === 'function' && gbStaffGate.enabled) gbStaffGate(true); // 키가 틀리면 입력창
@@ -278,9 +282,10 @@ function supabaseRelay(url, key, staffKey) {
   };
   return {
     mode: 'supabase',
-    async upload(blob, mime, message) {
+    async upload(blob, mime, message, opt = {}) {
       const ext = mimeExt(mime);
-      const path = (mime.startsWith('image') ? 'p/' : 'v/') + (crypto.randomUUID ? crypto.randomUUID() : Date.now() + '-' + Math.random().toString(36).slice(2)) + '.' + ext;
+      // 후면 카메라로 찍은 건 파일 이름 앞에 r_ → 외벽·콘솔에서 좌우 반전하지 않음
+      const path = (mime.startsWith('image') ? 'p/' : 'v/') + (opt.rear ? 'r_' : '') + (crypto.randomUUID ? crypto.randomUUID() : Date.now() + '-' + Math.random().toString(36).slice(2)) + '.' + ext;
       const up = await sb.storage.from(BUCKET).upload(path, blob, { contentType: mime, upsert: false });
       if (up.error) fail(up.error, '업로드 실패');
       const ins = await sb.from('guestbook').insert({ path, mime, message: String(message || '').slice(0, 20) }).select('id').single();
@@ -400,10 +405,10 @@ function localRelay() {
   const all = async () => rq((await store('readonly')).getAll());
   return {
     mode: 'local',
-    async upload(blob, mime, message) {
+    async upload(blob, mime, message, opt = {}) {
       const id = Math.random().toString(36).slice(2, 10);
       const now = Date.now();
-      await rq((await store('readwrite')).put({ id, createdAt: now, status: 'pending', blob, mime, message: String(message || '').slice(0, 20), side: '', updatedAt: now }));
+      await rq((await store('readwrite')).put({ id, createdAt: now, status: 'pending', blob, mime, message: String(message || '').slice(0, 20), side: '', rear: !!opt.rear, updatedAt: now }));
       return { ok: true, id };
     },
     async list(status) {
@@ -839,6 +844,7 @@ function spawnCard(p, it) {
   const url = ready.get(it.id); ready.delete(it.id);
   const video = el.querySelector('video'), img = el.querySelector('img');
   const isPhoto = String(it.mime || '').startsWith('image');
+  if (it.rear) el.classList.add('rear');
   let guard, done = false;
   const air = { id: it.id, isPhoto, start: 0, done: false, wantEnd: false, remote: false };
   onAir.set(it.id, air);
@@ -907,6 +913,7 @@ function play(p, it) {
   const url = ready.get(it.id); ready.delete(it.id);
   setMessage(p, it.message || '');
   const isPhoto = String(it.mime || '').startsWith('image');
+  p.el.classList.toggle('rear', !!it.rear);
   const air = { id: it.id, isPhoto, start: 0, done: false, wantEnd: false, remote: false, finish: () => finish() };
   onAir.set(it.id, air);
   const goLive = () => { air.start = performance.now(); p.el.classList.add('live'); soften(p, 800); setTimeout(() => burst(p), 900); };

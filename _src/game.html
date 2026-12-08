@@ -88,6 +88,10 @@
   .frame img { display:none; }
   .panel.isPhoto .frame img { display:block; animation: kb 11s ease-out forwards; } .panel.isPhoto .frame video { display:none; }
   @keyframes kb { from { transform:scaleX(-1) scale(1); } to { transform:scaleX(-1) scale(1.08); } }
+  @keyframes kbR { from { transform:scale(1); } to { transform:scale(1.08); } }
+  /* 후면 카메라로 찍은 건 좌우 반전 없이 */
+  .panel.rear .frame video, .mc.rear video { transform:none; }
+  .panel.rear.isPhoto .frame img, .mc.rear.photo img { animation-name:kbR; }
   .frame::after { content:""; position:absolute; inset:-30%; pointer-events:none; opacity:0;
     background:linear-gradient(115deg, transparent 42%, rgba(255,255,255,.6) 50%, transparent 58%); transform:translateX(-70%); }
   .panel.live .frame::after { animation: sweep 1.3s 1.1s ease-out 1; }
@@ -552,6 +556,7 @@ function spawnCard(p, it) {
   const url = ready.get(it.id); ready.delete(it.id);
   const video = el.querySelector('video'), img = el.querySelector('img');
   const isPhoto = String(it.mime || '').startsWith('image');
+  if (it.rear) el.classList.add('rear');
   let guard, done = false;
   const air = { id: it.id, isPhoto, start: 0, done: false, wantEnd: false, remote: false };
   onAir.set(it.id, air);
@@ -620,6 +625,7 @@ function play(p, it) {
   const url = ready.get(it.id); ready.delete(it.id);
   setMessage(p, it.message || '');
   const isPhoto = String(it.mime || '').startsWith('image');
+  p.el.classList.toggle('rear', !!it.rear);
   const air = { id: it.id, isPhoto, start: 0, done: false, wantEnd: false, remote: false, finish: () => finish() };
   onAir.set(it.id, air);
   const goLive = () => { air.start = performance.now(); p.el.classList.add('live'); soften(p, 800); setTimeout(() => burst(p), 900); };
