@@ -144,7 +144,7 @@
   <span class="stat">검수 대기<b id="n-pending">0</b></span>
   <span class="stat">송출 대기<b id="n-approved">0</b></span>
   <button class="mswitch rbtn" id="wreload" title="외벽 송출 화면(송출 PC)을 원격으로 새로고침합니다. 실수 방지를 위해 두 번 눌러야 실행돼요"><span>송출 화면 새로고침</span><span class="ic">⟳</span></button>
-  <div class="seg" id="multiSeg" title="사람이 많을 때 한 벽에 여러 인사를 함께 띄워요 (벽마다 최대 10개). 자동은 대기 인원에 따라 벽마다 1~10개로 조절해요"><span>동시 송출</span><button data-step="-1" aria-label="하나 줄이기">−</button><b id="multiN" class="mn">1</b><button data-step="1" aria-label="하나 늘리기">＋</button><button data-v="auto">자동</button><i class="bar"></i><button id="layBtn" title="창이 2~10개일 때 벽에 놓이는 배치를 골라요">배치 ▾</button><button id="shufBtn" class="shuf" title="켜면 20초마다 크고 작은 칸이 섞인 새 배치로 바뀌어요 (창은 새 자리로 미끄러져 이동)">셔플</button>
+  <div class="seg" id="multiSeg" title="사람이 많을 때 한 벽에 여러 인사를 함께 띄워요 (벽마다 최대 10개). 자동은 대기 인원에 따라 벽마다 1~10개로 조절해요"><span>동시 송출</span><button data-step="-1" aria-label="하나 줄이기">−</button><b id="multiN" class="mn">1</b><button data-step="1" aria-label="하나 늘리기">＋</button><button data-v="auto">자동</button><i class="bar"></i><button id="layBtn" title="창이 2~10개일 때 벽에 놓이는 배치를 골라요">배치 ▾</button><button id="shufBtn" class="shuf" title="켜면 20초마다 크고 작은 칸이 섞인 새 배치로 바뀌어요 (창은 새 자리로 미끄러져 이동)">셔플</button><button id="testBtn" class="shuf" title="실제 참여자 없이 동시 송출 칸을 바로 확인해요. 켜면 지금 개수만큼 'TEST' 샘플 칸이 외벽에 채워지고, 끄면 바로 사라져요 (서버 기록·파기와 무관)">테스트 칸</button>
     <div class="layPanel" id="layPanel"><h4>창 배치</h4><p>동시에 뜬 창 개수별로 외벽 배치를 골라요. 바꾸면 외벽에 바로 반영돼요 (재생 중인 창은 새 배치로 부드럽게 옮겨감).<br><b id="shufNote" style="color:#c25400;display:none">지금은 「셔플」이 켜져 있어서 아래 선택 대신 20초마다 배치가 자동으로 바뀌어요.</b></p><div id="layRows"></div></div></div>
   <button class="mswitch" id="pvswitch" title="외벽 송출 화면이 지금 어떻게 보이는지(배치·문구 포함) 작은 창으로 확인해요. 보기 전용이라 송출에는 영향이 없어요"><span>외벽 미리보기</span><span class="tg"></span></button>
   <button class="mswitch" id="rswitch" title="OFF로 두면 검수 없이 접수 즉시 외벽 송출 대기열로 넘어갑니다"><span id="rlabel">검수 ON</span><span class="tg"></span></button>
@@ -430,8 +430,8 @@ function localRelay() {
   };
 }
 
-const GB_BUILD = '1208-1650'; // 빌드 버전 (build_repo.py가 '월일-시분'으로 채움) — 콘솔이 외벽 화면 버전과 비교
-const DEFAULT_CONFIG = { capture_mode: 'both', review_mode: 'on', wall_multi: '1', wall_layout: '{}', wall_hold: '10', wall_pin: '[]', wall_shuffle: 'off' }; // review_mode: on(검수) | off(검수 없이 바로 송출)
+const GB_BUILD = '1208-1655'; // 빌드 버전 (build_repo.py가 '월일-시분'으로 채움) — 콘솔이 외벽 화면 버전과 비교
+const DEFAULT_CONFIG = { capture_mode: 'both', review_mode: 'on', wall_multi: '1', wall_layout: '{}', wall_hold: '10', wall_pin: '[]', wall_shuffle: 'off', wall_test: 'off' }; // review_mode: on(검수) | off(검수 없이 바로 송출)
 // 외벽에 머무는 시간 (검수 콘솔 「머무는 시간」): '10' · '30' · '60'초, 'keep' = 계속 (다음 사람이 기다릴 때만 가장 오래된 것부터 교대)
 const GB_HOLDS = { '10': '10초', '30': '30초', '60': '1분', keep: '계속' };
 function gbHold(cfg) { const v = String((cfg && cfg.wall_hold) || '10'); return GB_HOLDS[v] ? v : '10'; }
@@ -661,6 +661,15 @@ document.getElementById('shufBtn').onclick = async () => {
     toast(next === 'on' ? '레이아웃 셔플 켬 — 20초마다 크고 작은 칸이 섞인 배치로 바뀌어요' : '레이아웃 셔플 끔 — 「배치」에서 고른 배치로 돌아가요'); }
   catch (e) { toast('전환 실패: ' + e.message + (STAFF_KEY ? '' : ' (스태프 키 필요)')); }
 };
+// ---- 테스트 칸 (켜기/끄기): 외벽·미리보기에 샘플 칸만 채움 — 실제 메시지·DB 기록과 섞이지 않음
+let testOn = false;
+function renderTest(cfg) { testOn = (cfg && cfg.wall_test) === 'on'; document.getElementById('testBtn').classList.toggle('on', testOn); renderWallSt(); }
+document.getElementById('testBtn').onclick = async () => {
+  const next = testOn ? 'off' : 'on';
+  try { await Relay.setConfig('wall_test', next); renderTest({ wall_test: next });
+    toast(next === 'on' ? '테스트 칸 켬 — 동시 송출 개수만큼 샘플 칸이 외벽에 떠요 (그동안 실제 메시지는 대기)' : '테스트 칸 끔 — 샘플 칸을 내리고 실제 송출로 돌아가요'); }
+  catch (e) { toast('전환 실패: ' + e.message + (STAFF_KEY ? '' : ' (스태프 키 필요)')); }
+};
 // ---- 창 배치 후보 (개수별)
 let laySel = gbLayoutSel({});
 function renderLayout(cfg) {
@@ -683,7 +692,7 @@ document.getElementById('layBtn').onclick = (e) => { e.stopPropagation(); const 
 document.getElementById('layPanel').onclick = (e) => e.stopPropagation();
 document.addEventListener('click', () => { document.getElementById('layPanel').classList.remove('on'); document.getElementById('layBtn').classList.remove('open'); });
 renderLayout({});
-const applyCfg = (c) => { renderMode(c); renderReview(c); renderMulti(c); renderLayout(c); renderHold(c); renderSeen(c); };
+const applyCfg = (c) => { renderMode(c); renderReview(c); renderMulti(c); renderTest(c); renderLayout(c); renderHold(c); renderSeen(c); };
 Relay.getConfig && Relay.getConfig().then(applyCfg);
 Relay.subscribeConfig && Relay.subscribeConfig(applyCfg);
 setInterval(() => Relay.getConfig && Relay.getConfig().then(applyCfg).catch(() => {}), 15000);
@@ -748,7 +757,7 @@ function renderWallSt() {
   let cls = '', txt;
   if (!w || age > 90000) { cls = 'bad'; txt = '외벽 화면 신호 없음 — 꺼져 있거나 예전 버전이에요. 「송출 화면 새로고침」을 눌러 주세요'; }
   else if (w.v !== GB_BUILD) { cls = 'warn'; txt = `외벽 화면 버전이 달라요 (외벽 v${w.v} · 콘솔 v${GB_BUILD}) — 두 화면 모두 새로고침해 주세요`; }
-  else txt = `외벽 화면 연결됨 · v${w.v}`;
+  else txt = `외벽 화면 연결됨 · v${w.v}` + (testOn ? ' · 🧪 테스트 칸 표시 중' : '');
   el.className = 'wallSt ' + cls; el.textContent = txt;
   const fresh = w && age <= 90000, ids = new Set((w && w.ids) || []);
   for (const [id, a] of airCards) a.el.classList.toggle('ghost', !!fresh && !ids.has(id) && Date.now() - (a.it.updatedAt || 0) > 15000);

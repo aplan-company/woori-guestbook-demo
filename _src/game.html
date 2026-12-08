@@ -457,7 +457,7 @@ async function poll() {
     }
     pendingList = items.filter(x => x.status === 'pending');
     // 검수 콘솔에서 「내리기」(송출 완료·파기) 된 항목: 외벽에서 바로 내리고, 대기열에서도 뺌
-    for (const e of onAir.values()) if (!e.done && !alive.has(e.id)) { e.remote = true; e.finish(); }
+    for (const e of onAir.values()) if (!e.done && !e.test && !alive.has(e.id)) { e.remote = true; e.finish(); }
     for (let i = queue.length - 1; i >= 0; i--) if (!alive.has(queue[i].id)) queue.splice(i, 1);
     // 반려되었거나 사라진 항목의 미리 받은 영상은 즉시 폐기
     for (const [id, url] of ready) if (!active.has(id) && !queue.some(q => q.id === id)) { URL.revokeObjectURL(url); ready.delete(id); }
@@ -499,6 +499,7 @@ const MIN_SHOW = 10000;  // 계속 모드에서 교대되기 전 최소 노출 �
 const holdMs = () => holdMode === 'keep' ? Infinity : (+holdMode || 10) * 1000;
 function shouldEnd(e) {
   if (e.wantEnd) return true;
+  if (e.test) return false; // 테스트 칸은 끌 때까지 그대로
   if (PREVIEW) return false; // 미리보기는 실제 외벽에서 내려갈 때까지 그대로
   if (pins.has(e.id)) return false;
   return performance.now() - e.start + 600 >= holdMs();
@@ -511,7 +512,7 @@ setInterval(() => {
   if (paused || PREVIEW) return;
   for (const e of onAir.values()) if (e.start && !e.done && e.isPhoto && shouldEnd(e)) e.finish(); // 사진은 시간이 되면 바로
   // 기다리는 사람이 있는데 빈 칸이 없으면: 고정 안 된 것 중 가장 오래 떠 있던 것 하나를 교대 (한 번에 하나씩)
-  if (!queue.some(x => ready.has(x.id)) || hasFreeSlot()) return;
+  if (testOn || !queue.some(x => ready.has(x.id)) || hasFreeSlot()) return;
   const list = [...onAir.values()];
   if (list.some(e => e.done || e.wantEnd)) return;
   const now = performance.now();
@@ -522,6 +523,7 @@ const SPAWN_GAP = 1400; // 한 벽에 창이 연달아 열릴 때 최소 간격 
 let spawnT = 0;
 function schedule() {
   if (paused) return;
+  if (testOn) return syncTest(); // 테스트 칸 표시 중: 실제 메시지는 대기열에서 기다림
   const cap = wallCap(), now = performance.now();
   for (;;) {
     const it = queue.find(x => ready.has(x.id));
@@ -563,14 +565,14 @@ function spawnCard(p, it) {
   const isPhoto = String(it.mime || '').startsWith('image');
   if (it.rear) el.classList.add('rear');
   let guard, done = false;
-  const air = { id: it.id, isPhoto, start: 0, done: false, wantEnd: false, remote: false };
+  const air = { id: it.id, isPhoto, start: 0, done: false, wantEnd: false, remote: false, test: !!it.test };
   onAir.set(it.id, air);
   const show = () => { air.start = performance.now(); el.classList.add('shown'); setTimeout(() => cardBurst(p, c), 500); };
   const finish = () => {
     if (done) return; done = true; air.done = true; clearTimeout(guard);
     c.leaving = performance.now();
-    if (!air.remote) Relay.setStatus(it.id, 'played', p.side).catch(() => {}); // → 중간지점에서 즉시 파기 (콘솔에서 내린 건 이미 처리됨)
-    if (!PREVIEW) { played++; lights++; try { localStorage.setItem(LS_KEY, lights); } catch (e) {} }
+    if (!air.remote && !it.test) Relay.setStatus(it.id, 'played', p.side).catch(() => {}); // → 중간지점에서 즉시 파기 (콘솔에서 내린 건 이미 처리됨)
+    if (!PREVIEW && !it.test) { played++; lights++; try { localStorage.setItem(LS_KEY, lights); } catch (e) {} }
     setTimeout(() => { // 다 줄어든 뒤에 빠져서, 남은 창이 그 자리를 채움 (겹치지 않게)
       el.remove(); video.removeAttribute('src'); video.load(); img.removeAttribute('src'); URL.revokeObjectURL(url);
       if (onAir.get(it.id) === air) onAir.delete(it.id);
@@ -590,7 +592,7 @@ function spawnCard(p, it) {
   }
   c.finish = finish; air.finish = finish;
   p.cards.push(c); p.lastSpawn = now;
-  Relay.setStatus(it.id, 'playing', p.side).catch(() => {});
+  if (!it.test) Relay.setStatus(it.id, 'playing', p.side).catch(() => {});
   preload();
 }
 function cardBurst(p, c) {
@@ -631,7 +633,7 @@ function play(p, it) {
   setMessage(p, it.message || '');
   const isPhoto = String(it.mime || '').startsWith('image');
   p.el.classList.toggle('rear', !!it.rear);
-  const air = { id: it.id, isPhoto, start: 0, done: false, wantEnd: false, remote: false, finish: () => finish() };
+  const air = { id: it.id, isPhoto, start: 0, done: false, wantEnd: false, remote: false, test: !!it.test, finish: () => finish() };
   onAir.set(it.id, air);
   const goLive = () => { air.start = performance.now(); p.el.classList.add('live'); soften(p, 800); setTimeout(() => burst(p), 900); };
   let guard;
@@ -649,15 +651,15 @@ function play(p, it) {
     p.video.onended = () => { if (shouldEnd(air)) finish(); else { p.video.currentTime = 0; start(); } }; // 한 바퀴마다 계속 띄울지 확인
     guard = setTimeout(() => { if (!air.start) finish(); }, 15000); // 영상이 안 열리면 건너뜀
   }
-  Relay.setStatus(it.id, 'playing', p.side).catch(() => {});
+  if (!it.test) Relay.setStatus(it.id, 'playing', p.side).catch(() => {});
   let doneOnce = false;
   function finish() {
     if (doneOnce) return; doneOnce = true; air.done = true;
     clearTimeout(guard);
     p.el.classList.add('out'); p.el.classList.remove('soft');
-    if (!air.remote) Relay.setStatus(it.id, 'played', p.side).catch(() => {}); // → 중간지점에서 즉시 파기 (콘솔에서 내린 건 이미 처리됨)
-    played++;
-    if (!PREVIEW) { lights++; try { localStorage.setItem(LS_KEY, lights); } catch (e) {} } // 송출 수 기록만 (화면 표시 없음)
+    if (!air.remote && !it.test) Relay.setStatus(it.id, 'played', p.side).catch(() => {}); // → 중간지점에서 즉시 파기 (콘솔에서 내린 건 이미 처리됨)
+    if (!it.test) played++;
+    if (!PREVIEW && !it.test) { lights++; try { localStorage.setItem(LS_KEY, lights); } catch (e) {} } // 송출 수 기록만 (화면 표시 없음)
     setTimeout(() => {
       p.el.classList.remove('live', 'out', 'isPhoto'); replayIdleText(p);
       p.video.removeAttribute('src'); p.video.load(); p.img.removeAttribute('src');
@@ -670,15 +672,63 @@ function play(p, it) {
   preload();
 }
 
+// ===== 테스트 칸 (검수 콘솔 「테스트 칸」): 실제 참여자 없이 동시 송출 칸·배치를 확인하는 샘플 칸
+// 이 화면 안에서만 만들어 그리고(서버에 올리거나 상태를 바꾸지 않음), 끄면 바로 내려감. 외벽과 미리보기가 같은 규칙으로 그림
+let testOn = false, testSeq = 0;
+const TEST_MSGS = ['새해 복 많이 받으세요', '올해도 건강하게!', '우리 가족 사랑해요', '꿈을 향해 한 걸음 더', '모두 행복한 한 해 되세요', '2027 화이팅', '고마운 마음 전해요', '웃음 가득한 새해', '함께라서 든든해요', '소원 성취하세요'];
+const TEST_HUES = [214, 196, 262, 168, 330, 28, 48, 140, 290, 6];
+function testBlob(k) {
+  const cv = document.createElement('canvas'); cv.width = 540; cv.height = 960; const g = cv.getContext('2d'), h = TEST_HUES[k % 10];
+  const gr = g.createLinearGradient(0, 0, 540, 960); gr.addColorStop(0, `hsl(${h},80%,58%)`); gr.addColorStop(1, `hsl(${(h + 40) % 360},75%,32%)`);
+  g.fillStyle = gr; g.fillRect(0, 0, 540, 960);
+  g.strokeStyle = 'rgba(255,255,255,.35)'; g.lineWidth = 6; g.setLineDash([24, 18]); g.strokeRect(20, 20, 500, 920);
+  g.fillStyle = '#fff'; g.textAlign = 'center'; g.textBaseline = 'middle';
+  g.font = '900 230px sans-serif'; g.fillText(String(k + 1), 270, 420);
+  g.font = '800 64px sans-serif'; g.fillText('TEST', 270, 600);
+  return new Promise(r => cv.toBlob(r, 'image/png'));
+}
+const testCount = p => (p.item && p.item.test ? 1 : 0) + p.cards.filter(c => c.it.test && !c.leaving).length;
+let testBusy = false, testAgain = false;
+async function syncTest() {
+  if (testBusy) { testAgain = true; return; }
+  testBusy = true;
+  try {
+    for (const p of panels) {
+      if (!testOn) { if (p.item && p.item.test) onAir.get(p.item.id)?.finish(); p.cards.forEach(c => c.it.test && c.finish && c.finish()); continue; }
+      const cap = multiMode === 'auto' ? 4 : wallCap(); // 자동일 땐 4칸으로 보여 줌
+      if (cap === 1) { // 한 명씩 크게
+        p.cards.forEach(c => c.it.test && c.finish && c.finish());
+        if (!p.busy && !p.cards.length) await addTest(p, 0, true);
+        continue;
+      }
+      if (p.item && p.item.test) { onAir.get(p.item.id)?.finish(); continue; } // 큰 화면이 내려간 뒤 다음 확인 때 칸으로
+      if (p.busy) continue;
+      const live = p.cards.filter(c => !c.leaving);
+      const extra = live.length - cap;
+      if (extra > 0) live.filter(c => c.it.test).slice(-extra).forEach(c => c.finish());
+      for (let k = live.length; k < cap; k++) await addTest(p, k, false);
+    }
+  } finally { testBusy = false; }
+  if (testAgain) { testAgain = false; syncTest(); }
+  else if (testOn) setTimeout(() => { if (testOn && panels.some(p => p.busy && p.item && p.item.test && multiMode !== '1')) syncTest(); }, 1500);
+}
+async function addTest(p, k, big) {
+  const it = { id: 'test-' + p.side + '-' + (++testSeq), test: true, rear: true, mime: 'image/png', side: p.side, message: TEST_MSGS[(k + (p.side === panels[0].side ? 0 : 3)) % 10] };
+  const blob = await testBlob(k);
+  if (!testOn) return;
+  ready.set(it.id, URL.createObjectURL(blob));
+  big ? play(p, it) : spawnCard(p, it);
+}
+
 // ===== 외벽 화면 상태 알림: 버전·지금 띄운 메시지를 운영 설정(wall_seen)에 남김 → 검수 콘솔이 '예전 버전/꺼짐/외벽에 없음'을 알려 줌
 let seenSig = '', seenAt = 0;
 function reportSeen(force) {
   if (PREVIEW) return;
-  const ids = [...onAir.values()].filter(e => !e.done).map(e => e.id).sort();
+  const ids = [...onAir.values()].filter(e => !e.done && !e.test).map(e => e.id).sort();
   const sig = ids.join(','), now = Date.now();
   if (!force && sig === seenSig && now - seenAt < 30000) return;
   seenSig = sig; seenAt = now;
-  Relay.setConfig && Relay.setConfig('wall_seen', JSON.stringify({ v: GB_BUILD, t: now, ids, hold: holdMode })).catch(() => {});
+  Relay.setConfig && Relay.setConfig('wall_seen', JSON.stringify({ v: GB_BUILD, t: now, ids, hold: holdMode, test: testOn })).catch(() => {});
 }
 setInterval(() => reportSeen(false), 1500);
 // ===== 미리보기 모드: 송출 중(playing) 목록을 벽(side)별로, 송출 시작 순서대로 따라 그림 =====
@@ -688,13 +738,13 @@ async function previewPoll() {
   try {
     const items = (await Relay.list('playing')).sort((a, b) => (a.updatedAt || a.createdAt) - (b.updatedAt || b.createdAt));
     const alive = new Set(items.map(x => x.id));
-    for (const e of onAir.values()) if (!e.done && !alive.has(e.id)) { e.remote = true; e.finish(); } // 외벽에서 내려간 것
+    for (const e of onAir.values()) if (!e.done && !e.test && !alive.has(e.id)) { e.remote = true; e.finish(); } // 외벽에서 내려간 것
     for (const it of items) {
       if (onAir.has(it.id) || loading.has(it.id)) continue;
       const p = panels.find(q => q.side === it.side) || panels[0];
       const n = items.filter(x => (x.side || panels[0].side) === p.side).length;
       const big = multiMode === '1' || (multiMode === 'auto' && n <= 1 && !p.cards.length);
-      if (p.busy || (big && p.cards.length)) continue; // 앞 메시지가 내려가는 중이면 다음 확인 때
+      if (testOn || p.busy || (big && p.cards.length)) continue; // 테스트 칸 표시 중이거나 앞 메시지가 내려가는 중이면 다음 확인 때
       loading.add(it.id);
       Relay.getFile(it.id).then(blob => {
         if (p.busy || (big && p.cards.length)) return;
@@ -716,12 +766,13 @@ addEventListener('keydown', e => {
   if (k === 'r' && e.shiftKey) { lights = 0; try { localStorage.setItem(LS_KEY, 0); } catch (err) {} renderLights(false); } // Shift+R: 모인 빛 초기화
 });
 setInterval(() => {
-  hud.textContent = `v${GB_BUILD}  mode: ${Relay.mode}${paused ? '  [일시정지]' : ''}  multi: ${multiMode}(cap ${wallCap()}) hold: ${holdMode} pin: ${pins.size} layout: ${shuffleOn ? 'SHUFFLE' : Object.values(layoutSel).join('/')}  lights: ${lights} (Shift+R 초기화)\nreview: ${reviewOff ? 'OFF(바로 송출)' : 'ON'}  queue: ${queue.length}  pending: ${pendingList.length}  ready: ${ready.size}  played: ${played}\n` +
+  hud.textContent = `v${GB_BUILD}  mode: ${Relay.mode}${paused ? '  [일시정지]' : ''}  multi: ${multiMode}(cap ${wallCap()}) hold: ${holdMode} pin: ${pins.size} layout: ${shuffleOn ? 'SHUFFLE' : Object.values(layoutSel).join('/')}${testOn ? '  [TEST 칸]' : ''}  lights: ${lights} (Shift+R 초기화)\nreview: ${reviewOff ? 'OFF(바로 송출)' : 'ON'}  queue: ${queue.length}  pending: ${pendingList.length}  ready: ${ready.size}  played: ${played}\n` +
     panels.map(p => `${p.side}: ${p.item ? '#' + p.item.id : p.cards.length ? p.cards.length + '창' : '-'}`).join('  ') + (lastErr ? `\nerr: ${lastErr}` : '');
 }, 500);
 
 function applyReview(c) { const was = reviewOff; reviewOff = (c && c.review_mode) === 'off'; if (reviewOff && !was) poll(); applyMulti(c); checkReload(c); }
-function applyMulti(c) { shuffleOn = (c && c.wall_shuffle) === 'on'; holdMode = gbHold(c); pins = new Set(gbPins(c)); layoutSel = gbLayoutSel(c); const v = String((c && c.wall_multi) || '1'); if (v !== multiMode) { multiMode = v; schedule(); } }
+function applyMulti(c) { const t = (c && c.wall_test) === 'on'; if (t !== testOn) { testOn = t; syncTest(); if (!t) { schedule(); if (PREVIEW) previewPoll(); } }
+  shuffleOn = (c && c.wall_shuffle) === 'on'; holdMode = gbHold(c); pins = new Set(gbPins(c)); layoutSel = gbLayoutSel(c); const v = String((c && c.wall_multi) || '1'); if (v !== multiMode) { multiMode = v; schedule(); } else if (testOn) syncTest(); }
 // 검수 콘솔의 「송출 화면 새로고침」: wall_reload 값이 바뀌면 재생 중이던 항목을 마무리(파기)하고 새로고침
 let reloadMark, reloading = false;
 async function checkReload(c) {
@@ -729,8 +780,8 @@ async function checkReload(c) {
   if (reloadMark === undefined) { reloadMark = m; return; }
   if (!m || m === reloadMark || reloading) return;
   reloading = true;
-  await Promise.all([...panels.filter(p => p.item).map(p => Relay.setStatus(p.item.id, 'played', p.side).catch(() => {})),
-    ...panels.flatMap(p => p.cards.map(c => Relay.setStatus(c.it.id, 'played', p.side).catch(() => {})))]);
+  await Promise.all([...panels.filter(p => p.item && !p.item.test).map(p => Relay.setStatus(p.item.id, 'played', p.side).catch(() => {})),
+    ...panels.flatMap(p => p.cards.filter(c => !c.it.test).map(c => Relay.setStatus(c.it.id, 'played', p.side).catch(() => {})))]);
   location.reload();
 }
 Relay.getConfig && Relay.getConfig().then(applyReview).catch(() => {});
