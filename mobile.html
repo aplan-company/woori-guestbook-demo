@@ -335,7 +335,11 @@
   .wallPrev .hand { font-size:36px; color:#0b3fb0; text-shadow:0 2px 0 #fff, 0 6px 18px rgba(22,115,255,.3); }
   /* 카메라 */
   #s-cam, #s-review { padding:0; background:#000; }
-  .stage { position:relative; flex:1; overflow:hidden; }
+  .stage { position:relative; flex:1; overflow:hidden; container-type:size; }
+  /* 촬영 창: 외벽 송출 액자(1004×1844)와 같은 비율로, 화면 안에 잘림 없이 맞춤
+     (예전엔 세로로 긴 폰 화면을 꽉 채우느라 카메라 좌우가 잘려 실제보다 확대돼 보였음) → 이 창에 보이는 그대로 외벽에 나옴 */
+  .win { position:absolute; left:50%; top:50%; width:100%; aspect-ratio:1004/1844; transform:translate(-50%,-50%); overflow:hidden; border-radius:26px; background:#0a1a33; }
+  @supports (width:1cqh) { .win { width:min(100cqw, calc(100cqh * 1004 / 1844)); } }
   .stage video { position:absolute; inset:0; width:100%; height:100%; object-fit:cover; transform:scaleX(-1); }
   .glowB { position:absolute; left:0; right:0; bottom:0; height:42%; pointer-events:none;
     background: radial-gradient(80% 70% at 50% 108%, rgba(57,184,255,.95) 0%, rgba(22,115,255,.5) 45%, rgba(22,115,255,0) 78%); }
@@ -484,9 +488,9 @@
 <!-- 3. 촬영 -->
 <section id="s-cam" class="screen">
   <div class="stage">
-    <video id="live" playsinline muted autoplay></video>
+    <div class="win"><video id="live" playsinline muted autoplay></video>
     <div class="glowB"></div>
-    <div class="frame"></div>
+    <div class="frame"></div></div>
     <div class="ovTop"></div>
     <div class="hint" id="hint">얼굴을 액자 가운데에 맞추고 버튼을 눌러주세요</div>
     <div class="timer" id="timer"></div>
@@ -502,10 +506,10 @@
 <!-- 4. 확인 -->
 <section id="s-review" class="screen">
   <div class="stage">
-    <video id="review" playsinline muted autoplay loop></video>
+    <div class="win"><video id="review" playsinline muted autoplay loop></video>
     <img id="reviewImg" alt="">
     <div class="glowB"></div>
-    <div class="frame"></div>
+    <div class="frame"></div></div>
     <div class="ovTop"><span class="pill">미리보기</span></div>
     <div class="ovMsg hand" id="revMsg"></div>
     <div class="controls" style="flex-direction:column">
@@ -964,12 +968,20 @@ async function openCamera() {
     stream = stream || await navigator.mediaDevices.getUserMedia({
       video: { facingMode: 'user', width: { ideal: 540 }, height: { ideal: 960 }, frameRate: { ideal: 30 } }, audio: false });
     $('live').srcObject = stream;
+    zoomOut(stream);
     hand($('liveMsg'), message); $('hint').style.display = '';
     $('timer').textContent = '';
     show('s-cam'); requestAnimationFrame(() => setCapMode(capMode));
   } catch (e) {
     alert('카메라를 켤 수 없어요.\n브라우저 설정에서 카메라 권한을 허용해 주세요.\n(카카오톡·네이버 앱 안에서 열었다면 기본 브라우저로 열어주세요)');
   }
+}
+// 줌을 지원하는 폰(주로 안드로이드)은 가장 넓게(최소 배율) — 지원하지 않으면 아무것도 안 함
+function zoomOut(st) {
+  try {
+    const t = st.getVideoTracks()[0], z = t && t.getCapabilities && t.getCapabilities().zoom;
+    if (z && typeof z.min === 'number') t.applyConstraints({ advanced: [{ zoom: z.min }] }).catch(() => {});
+  } catch (e) {}
 }
 // ---- 영상 / 사진 모드
 let capMode = 'video', forcePhoto = false, busyShot = false;
