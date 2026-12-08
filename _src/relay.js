@@ -5,7 +5,7 @@ const QS = new URLSearchParams(location.search);
 const API = QS.get('api') || ENDPOINT;
 // 스태프 키: 콘솔·송출 PC 전용 (승인·반려·송출 권한). 키가 없거나 틀리면 화면에 입력창이 뜨고, 입력한 키는 이 브라우저에 저장됨
 // 우선순위: 주소의 ?key= → 이 PC에 저장해 둔 키(입력창) → 아래 기본 키(STAFF_KEY_DEFAULT)
-const STAFF_KEY_DEFAULT = ''; // ← 스태프 키를 여기 넣으면 ?key 없이 콘솔·외벽이 바로 동작 (Supabase SQL: select v from app_secret where k='staff_key')
+const STAFF_KEY_DEFAULT = '19c3a27e8622bcf1'; // ← 스태프 키를 여기 넣으면 ?key 없이 콘솔·외벽이 바로 동작 (Supabase SQL: select v from app_secret where k='staff_key')
 const STAFF_KEY_LS = 'woori-gb-staff-key';
 const STAFF_KEY = (() => {
   const q = (QS.get('key') || '').trim();
