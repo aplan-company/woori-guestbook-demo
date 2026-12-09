@@ -212,6 +212,108 @@
   .panel.multi .idle { opacity:0; transform:translateY(40px); pointer-events:none; }
   .panel.multi .dot2 { opacity:0; }
   #hud { position:fixed; left:10px; bottom:8px; color:#7fa; font:12px/1.4 monospace; background:#000a; padding:6px 10px; display:none; white-space:pre; z-index:9; }
+/*THEME-START*/
+  /* ===== 테마 공통 ===== */
+  .deco { position:absolute; inset:0; z-index:0; pointer-events:none; display:none; }
+  .deco > * { display:none; }
+  @property --ang { syntax:'<angle>'; inherits:false; initial-value:0deg; }
+  @keyframes spinAng { to { --ang:360deg; } }
+  /* ===== 키네틱 타이포 (12/09 선택한 C안) — 단색 우리 블루 + 큰 글자 + 흐르는 글자 띠 + 닦아내듯 바뀌는 장면 ===== */
+  .th-c .deco { display:block; z-index:1; }
+  .th-c .bg { background:#1260f5; }
+  .th-c .deco .big27 { display:flex; flex-direction:column; position:absolute; left:50%; top:0; width:1920px; margin-left:-960px; transform-origin:50% 50%;
+    font:700 760px/0.86 "Wooridaum",sans-serif; letter-spacing:-.04em; color:transparent; -webkit-text-stroke:3px rgba(255,255,255,.22); text-align:center; animation:upC 26s linear infinite; }
+  .th-c .deco .big27 span { display:block; height:1920px; line-height:1920px; transform:rotate(-90deg); }
+  @keyframes upC { from { transform:translateY(0); } to { transform:translateY(-1920px); } }
+  .th-c .deco .mq { display:flex; position:absolute; left:0; height:84px; white-space:nowrap; overflow:visible; background:#0a1a4a; color:#fff;
+    font:700 40px/84px "Wooridaum",sans-serif; letter-spacing:.06em; width:max-content; }
+  .th-c .deco .mq span { padding-right:0; }
+  .th-c .deco .mq1 { top:0; animation:mqL 30s linear infinite; }
+  .th-c .deco .mq2 { top:1612px; background:#fff; color:#1260f5; animation:mqR 34s linear infinite; }
+  @keyframes mqL { from { transform:translateX(0); } to { transform:translateX(-50%); } }
+  @keyframes mqR { from { transform:translateX(-50%); } to { transform:translateX(0); } }
+  .th-c .panel.live .deco, .th-c .panel.multi .deco .big27 { opacity:0; }
+  .th-c .deco { transition:opacity .5s; }
+  /* 도형: 그라데이션 없이 선명한 면 */
+  .th-c .shape::before { background:#fff; }
+  /* 흰 도형 안에 큰 글자 (도형이 바뀌면 글자도 바뀜) */
+  .th-c .shape::after { display:flex; align-items:center; justify-content:center; background:none !important; animation:none !important; opacity:0 !important;
+    color:#1260f5; font:700 300px/1 "Wooridaum",sans-serif; letter-spacing:-.06em; white-space:nowrap; transition:opacity .4s; }
+  .th-c .panel.soft:not(.live):not(.multi)[data-form="semi"] .shape::after { content:"2027"; font-size:330px; padding-top:40px; opacity:1 !important; }
+  .th-c .panel.soft:not(.live):not(.multi)[data-form="circle"] .shape::after { content:"27"; font-size:300px; opacity:1 !important; }
+  .th-c .panel.soft:not(.live):not(.multi)[data-form="capsule"] .shape::after { content:"HOW TO"; font-size:120px; letter-spacing:-.03em; opacity:1 !important; }
+  .th-c .panel.soft:not(.live):not(.multi)[data-form="pill"] .shape::after { content:"3 STEP"; font-size:110px; letter-spacing:-.03em; opacity:1 !important; }
+  .th-c .panel.soft .shape::before { opacity:1; }
+  .th-c .panel[data-form="semi"]:not(.live):not(.out) .shape { top:84px; height:520px; }
+  .th-c .panel[data-form="full"] .shape::before { background:#0a1a4a; }
+  .th-c .panel[data-form="full"] .shape { opacity:0; }
+  .th-c .panel[data-form="frame"]:not(.live) .shape { box-shadow:inset 0 0 0 8px #fff; }
+  .th-c .panel[data-form="frame"]:not(.live) .shape::before { opacity:0 !important; }
+  .th-c .dot2 { background:#0a1a4a; border-radius:0 !important; }
+  .th-c .panel { color:#fff; }
+  .th-c .label, .th-c .sc-clock .label, .th-c .sc-frame .label { color:#fff; background:#0a1a4a; padding:12px 20px; font-size:28px; }
+  .th-c .t1 { color:#fff; font-size:100px; line-height:1.12; letter-spacing:-.04em; }
+  .th-c .t1 b { color:#0a1a4a; background:#fff; padding:0 .12em; box-decoration-break:clone; -webkit-box-decoration-break:clone; }
+  .th-c .ch { transform:none; clip-path:inset(0 -10% 100% -10%); }
+  .th-c .in .ch, .th-c .scene.on.in .ch { animation-name:wipeC; animation-timing-function:cubic-bezier(.7,0,.2,1); animation-duration:.6s; }
+  @keyframes wipeC { from { opacity:1; clip-path:inset(0 -10% 100% -10%); transform:translateY(40%); } to { opacity:1; clip-path:inset(-20% -10% -20% -10%); transform:none; } }
+  .th-c .steps span { background:transparent; box-shadow:inset 0 0 0 3px #fff; border-radius:0; color:#fff; font-weight:700; }
+  .th-c .steps b { color:#fff; }
+  .th-c .qr { border-radius:0; box-shadow:12px 12px 0 #0a1a4a; }
+  .th-c .howq { color:#fff; font-weight:700; }
+  .th-c .row { border-radius:0; background:#fff; box-shadow:12px 12px 0 #0a1a4a; color:#0a1a4a; }
+  .th-c .row .n, .th-c .row:nth-child(2) .n, .th-c .row:nth-child(3) .n { border-radius:0; background:#1260f5; }
+  .th-c .row span { color:#4a5b78; }
+  .th-c .scene .row { transform:translateX(-120%); }
+  .th-c .sc-clock { top:330px; }
+  .th-c .clk { font-size:380px; letter-spacing:-.06em; }
+  .th-c .clk small { color:#fff; opacity:1; }
+  .th-c .rule { background:#fff; height:8px; width:200px; border-radius:0; }
+  .th-c .left2 { font-size:190px; letter-spacing:-.05em; text-shadow:none; }
+  .th-c .ghost::before, .th-c .ghost::after { background:#fff; border-radius:0; }
+  .th-c .ghost::before { border-radius:50%; }
+  .th-c .ghost::after { border-radius:240px 240px 0 0; }
+  .th-c .ghost em { border:6px solid #fff; border-radius:0; animation:none; }
+  .th-c .eta { background:#fff; color:#1260f5; border-radius:0; font-weight:700; }
+  .th-c .slogan { color:#fff; }
+  .th-c .brand { top:1730px; }
+  .th-c .ci.b { display:none !important; } .th-c .ci.w { display:block !important; }
+  .th-c .sep { background:#fff; opacity:.6; }
+  /* 송출: 흰 테두리 · 위에서 아래로 쓸어내리며 열림 */
+  .th-c .panel.live .shape { border-radius:0 !important; }
+  .th-c .panel.live .shape::before { background:#fff; }
+  .th-c .frame { border-radius:0; background:#0a1a4a; }
+  .th-c .frame::before { background:linear-gradient(180deg, rgba(10,26,74,0) 0%, rgba(10,26,74,.5) 45%, rgba(10,26,74,.92) 66%, #0a1a4a 78%); }
+  .th-c .panel.live .frame { animation:wipeDownC 1s .6s cubic-bezier(.7,0,.2,1) both; }
+  @keyframes wipeDownC { from { clip-path:inset(0 0 100% 0); } to { clip-path:inset(0 0 0 0); } }
+  .th-c .frame::after { display:none; }
+  .th-c .panel.live .msg .w { text-shadow:0 6px 0 #1260f5, 0 10px 30px rgba(0,0,0,.4); }
+  .th-c .mc { border-radius:0 !important; background:#0a1a4a; box-shadow:0 0 0 6px #fff, 14px 14px 0 6px #0a1a4a; }
+  .th-c .mc .shade { background:linear-gradient(rgba(10,26,74,0), rgba(10,26,74,.9) 72%); }
+  .th-c .mc .mm { text-shadow:0 5px 0 #1260f5, 0 8px 24px rgba(0,0,0,.4); }
+  .th-c .mc video, .th-c .mc img, .th-c .mc .shade { clip-path:inset(0 0 100% 0); transition:clip-path .9s cubic-bezier(.7,0,.2,1); }
+  .th-c .mc.shown video, .th-c .mc.shown img, .th-c .mc.shown .shade { clip-path:inset(0); }
+  .th-c .panel.live .shape { opacity:1 !important; } .th-c .panel.live .shape::before { opacity:1 !important; background:#fff; }
+  /* 강조 글자: 흰 띠가 왼쪽에서 그어지고 글자가 그 위로 올라옴 */
+  .th-c .t1 b { background:linear-gradient(#fff,#fff) no-repeat 0 0 / 0% 100%; }
+  .th-c .in .t1 b, .th-c .scene.on.in .t1 b { animation:hlC .55s .45s cubic-bezier(.7,0,.2,1) forwards; }
+  .th-c .scene.on.in .t1 b { animation-delay:.9s; }
+  @keyframes hlC { to { background-size:100% 100%; } }
+  /* 장면 전환: 남색·흰 띠 두 장이 벽을 위로 쓸고 지나감 */
+  .wipe { display:none; }
+  .th-c .wipe { display:block; position:absolute; inset:0; z-index:3; pointer-events:none; overflow:hidden; }
+  .th-c .wipe i { position:absolute; left:-10%; width:120%; height:62%; top:100%; transform:skewY(-8deg); }
+  .th-c .wipe i:nth-child(1) { background:#0a1a4a; } .th-c .wipe i:nth-child(2) { background:#fff; height:14%; }
+  .th-c .wipe.go i:nth-child(1) { animation:wipeUpC .95s cubic-bezier(.7,0,.25,1) forwards; }
+  .th-c .wipe.go i:nth-child(2) { animation:wipeUpC .95s .08s cubic-bezier(.7,0,.25,1) forwards; }
+  @keyframes wipeUpC { from { top:100%; } to { top:-80%; } }
+  /* 작은 남색 사각형은 천천히 회전 */
+  .th-c .dot2::after { content:""; position:absolute; inset:22%; background:#fff; animation:spinSq 6s linear infinite; }
+  @keyframes spinSq { to { transform:rotate(360deg); } }
+  .th-c .panel.live .dot2 { background:#0a1a4a; }
+  .th-c .star { background:#fff; }
+
+/*THEME-END*/
 </style>
 </head>
 <body>
@@ -230,6 +332,7 @@ if (!Relay) { document.body.innerHTML = '<p style="color:#fff;font:20px sans-ser
 // ?preview: 검수 콘솔의 「외벽 미리보기」용 보기 전용 모드 — 지금 외벽에 송출 중(playing)인 메시지를 같은 화면·배치로 따라 그림.
 // 대기열을 가져가거나 상태를 바꾸지 않음 (승인·송출·파기·송출 수 기록 모두 하지 않음)
 const PREVIEW = QS.has('preview');
+const THEME = 'c'; document.body.classList.add('th-c'); // 디자인: 키네틱 타이포 (CSS의 .th-c 규칙)
 if (PREVIEW) Relay.setStatus = async () => ({ ok: true });
 // ===== 송출 설정 =====
 const PANEL_W = 1080, PANEL_H = 1920;   // 벽 한 면 해상도 (MadMapper에서 좌/우로 잘라 매핑)
@@ -279,6 +382,7 @@ const panels = SIDES.map((side, idx) => {
   el.innerHTML = `
   <div class="inner" style="transform:scale(${S})">
     <div class="bg"></div>
+    <div class="deco"><div class="big27"><span>2027</span><span>2027</span></div><div class="mq mq1"><span>HAPPY NEW YEAR · 2027 새해, 우리는 해 · HAPPY NEW YEAR · 2027 새해, 우리는 해 · </span><span>HAPPY NEW YEAR · 2027 새해, 우리는 해 · HAPPY NEW YEAR · 2027 새해, 우리는 해 · </span></div><div class="mq mq2"><span>WOORI × SEOUL ARTS CENTER · NEW YEAR GUESTBOOK · WOORI × SEOUL ARTS CENTER · NEW YEAR GUESTBOOK · </span><span>WOORI × SEOUL ARTS CENTER · NEW YEAR GUESTBOOK · WOORI × SEOUL ARTS CENTER · NEW YEAR GUESTBOOK · </span></div></div>
     <div class="shape"></div><div class="dot2"></div>
     <div class="frame"><video muted playsinline></video><img alt=""></div>
     <div class="idle">
@@ -319,11 +423,12 @@ const panels = SIDES.map((side, idx) => {
       <div class="slogan">2027 새해, 우리는 해</div>
       <div class="cobrand"><img class="ci b" src="assets/ci_blue.png" alt="우리금융그룹"><img class="ci w" src="assets/ci_white.png" alt=""><i class="sep"></i><img class="ci b sac" src="assets/sac_color.png" alt="예술의전당"><img class="ci w sac" src="assets/sac_white.png" alt=""></div>
     </div>
+    <div class="wipe"><i></i><i></i></div>
     <div class="tlayer"></div>
   </div>`;
   stage.appendChild(el);
   const p = { side, el, img: el.querySelector('.frame img'), video: el.querySelector('video'), msg: el.querySelector('.msg .w'), idle: el.querySelector('.idle'), busy: false, item: null, form: idx, softT: 0,
-    scenes: [...el.querySelectorAll('.scene')], sc: idx - 1, scT: 0, cards: [], cardsEl: el.querySelector('.cards'), lastSpawn: 0, tcards: [], tlayer: el.querySelector('.tlayer') };
+    scenes: [...el.querySelectorAll('.scene')], sc: idx - 1, scT: 0, cards: [], cardsEl: el.querySelector('.cards'), lastSpawn: 0, tcards: [], tlayer: el.querySelector('.tlayer'), wipe: el.querySelector('.wipe') };
   el.querySelectorAll('.sp').forEach(t => splitChars(t));
   return p;
 });
@@ -347,6 +452,7 @@ function showScene(p, i) {
   p.sc = (i + SCENES.length) % SCENES.length; const S0 = SCENES[p.sc], idx = panels.indexOf(p);
   if (S0.id === 'frame') p.el.querySelector('.etaT').textContent = pickInvite();
   setForm(p, S0.form[idx % 2]);
+  if (p.wipe) { p.wipe.classList.remove('go'); void p.wipe.offsetWidth; p.wipe.classList.add('go'); }
   p.scenes.forEach(el => { const on = el.dataset.s === S0.id; el.classList.toggle('on', on); el.classList.remove('in'); if (on) { void el.offsetWidth; el.classList.add('in'); } });
   clearTimeout(p.scT); p.scT = setTimeout(() => { if (!p.busy && !p.cards.length) showScene(p, p.sc + 1); }, S0.ms);
 }
@@ -400,13 +506,10 @@ function fit() {
 }
 addEventListener('resize', fit); fit();
 
-// ===== 빛 입자 (천천히 떠오르는 빛 + 송출 시작 반짝임) =====
+// ===== 송출 시작 순간에만 흰·남색 사각 조각이 튀어 나옴 (떠다니는 입자는 없음 — 키네틱 타이포 디자인) =====
 const fx = document.createElement('canvas');
 fx.id = 'fx'; fx.width = STAGE_W; fx.height = PANEL_H; stage.appendChild(fx);
 const ctx = fx.getContext('2d');
-const dust = Array.from({ length: 90 }, () => ({
-  x: Math.random() * STAGE_W, y: Math.random() * PANEL_H, r: (Math.random() * 4 + 2) * S,
-  vy: -(Math.random() * .5 + .15) * S, ph: Math.random() * 6.28, c: Math.random() < .5 ? '22,115,255' : '25,195,255' }));
 const sparks = [];
 function burst(p) {
   const i = panels.indexOf(p), ox = i * PANEL_W, f = { x: ox + 22 * S, y: 22 * S, w: 1036 * S, h: 1876 * S };
@@ -415,24 +518,24 @@ function burst(p) {
     const x = edge === 0 ? f.x + t * f.w : edge === 1 ? f.x + f.w : edge === 2 ? f.x + t * f.w : f.x;
     const y = edge === 0 ? f.y : edge === 1 ? f.y + t * f.h : edge === 2 ? f.y + f.h : f.y + t * f.h;
     const a = Math.random() * 6.28, sp = (Math.random() * 7 + 2) * S;
-    sparks.push({ x, y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, life: 1, r: (Math.random() * 5 + 3) * S, c: Math.random() < .5 ? '22,115,255' : '57,184,255' });
+    sparks.push({ x, y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, life: 1, r: (Math.random() * 5 + 3) * S, k });
   }
 }
-(function loop(t) {
-  ctx.clearRect(0, 0, fx.width, fx.height);
-  for (const d of dust) {
-    d.y += d.vy; if (d.y < -10) { d.y = PANEL_H + 10; d.x = Math.random() * STAGE_W; }
-    const a = .15 + .25 * (1 + Math.sin(t / 800 + d.ph)) / 2;
-    ctx.fillStyle = `rgba(${d.c},${a})`; ctx.beginPath(); ctx.arc(d.x, d.y, d.r, 0, 6.28); ctx.fill();
-  }
-  for (let i = sparks.length - 1; i >= 0; i--) {
-    const s = sparks[i];
-    s.x += s.vx; s.y += s.vy; s.vx *= .95; s.vy *= .95; s.life -= .014;
-    if (s.life <= 0) { sparks.splice(i, 1); continue; }
-    ctx.fillStyle = `rgba(${s.c},${s.life})`; ctx.beginPath(); ctx.arc(s.x, s.y, s.r * (0.4 + s.life * .6), 0, 6.28); ctx.fill();
+let fxDirty = false;
+(function loop() {
+  if (sparks.length || fxDirty) { // 조각이 있을 때만 그림 (평소엔 캔버스가 쉼)
+    ctx.clearRect(0, 0, fx.width, fx.height); fxDirty = sparks.length > 0;
+    for (let i = sparks.length - 1; i >= 0; i--) {
+      const s = sparks[i];
+      s.x += s.vx; s.y += s.vy; s.vx *= .95; s.vy *= .95; s.life -= .014;
+      if (s.life <= 0) { sparks.splice(i, 1); continue; }
+      const z = s.r * 2.2 * (0.4 + s.life * .6); s.rot = (s.rot || Math.random() * 6) + s.vx * .02;
+      ctx.save(); ctx.translate(s.x, s.y); ctx.rotate(s.rot); ctx.globalAlpha = Math.min(1, s.life * 1.6);
+      ctx.fillStyle = s.k % 3 ? '#ffffff' : '#0a1a4a'; ctx.fillRect(-z / 2, -z / 2, z, z); ctx.restore();
+    }
   }
   requestAnimationFrame(loop);
-})(0);
+})();
 
 // ===== 대기열 =====
 // 검수 대기(pending) 단계부터 영상을 미리 받아두고, 승인(approved)되면 바로 재생
@@ -615,7 +718,7 @@ function cardBurst(p, c) {
   const i = panels.indexOf(p), ox = i * PANEL_W;
   for (let k = 0; k < 60; k++) { const a = Math.random() * 6.28, sp = (Math.random() * 6 + 2) * S;
     const cx = c.r ? c.r[0] + c.r[2] / 2 : 540, cy = c.r ? c.r[1] + c.r[3] / 2 : 900;
-    sparks.push({ x: ox + cx * S, y: cy * S, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, life: 1, r: (Math.random() * 4 + 2) * S, c: Math.random() < .5 ? '22,115,255' : '57,184,255' }); }
+    sparks.push({ x: ox + cx * S, y: cy * S, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, life: 1, r: (Math.random() * 4 + 2) * S, k }); }
 }
 const smooth = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 let lastCT = performance.now();
