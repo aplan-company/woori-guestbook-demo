@@ -259,6 +259,18 @@ function localRelay() {
 }
 
 const GB_BUILD = '__BUILD__'; // 빌드 버전 (build_repo.py가 '월일-시분'으로 채움) — 콘솔이 외벽 화면 버전과 비교
+// 새 버전 자동 반영: 1분마다 이 페이지의 최신 파일을 캐시 없이 받아 버전이 바뀌었으면 새로고침 (외벽·콘솔 전용)
+// 외벽은 새로고침해도 떠 있던 메시지를 그대로 이어서 띄우므로 안전. 받아 둔 최신 파일이 브라우저 캐시를 갱신해서 새로고침하면 바로 새 버전
+function gbAutoUpdate(ms = 60000) {
+  if (location.protocol === 'file:' || GB_BUILD.startsWith('__')) return;
+  setInterval(async () => {
+    try {
+      const r = await fetch(location.pathname, { cache: 'reload' }); if (!r.ok) return;
+      const m = (await r.text()).match(/const GB_BUILD = '(\d{4}-\d{4})'/);
+      if (m && m[1] !== GB_BUILD) location.reload();
+    } catch (e) {}
+  }, ms);
+}
 const DEFAULT_CONFIG = { capture_mode: 'both', review_mode: 'on', wall_multi: '1', wall_layout: '{}', wall_hold: '10', wall_pin: '[]', wall_shuffle: 'off', wall_test: 'off' }; // review_mode: on(검수) | off(검수 없이 바로 송출)
 // 외벽에 머무는 시간 (검수 콘솔 「머무는 시간」): '10' · '30' · '60'초, 'keep' = 계속 (다음 사람이 기다릴 때만 가장 오래된 것부터 교대)
 const GB_HOLDS = { '10': '10초', '30': '30초', '60': '1분', keep: '계속' };

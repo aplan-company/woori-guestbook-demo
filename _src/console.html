@@ -484,7 +484,7 @@ async function takeDown(ids) {
 // ---- 외벽 미리보기 (켜기/끄기는 이 PC에만 저장). 송출 화면을 ?preview(보기 전용)로 띄워 실제와 같은 장면·배치를 보여 줌
 (() => {
   const PV_LS = 'woori-gb-console-preview', pv = document.getElementById('pv'), box = document.getElementById('pvBox'), sw = document.getElementById('pvswitch');
-  const src = () => { const u = new URL('game.html', location.href); u.search = ''; u.searchParams.set('preview', '');
+  const src = () => { const u = new URL('game.html', location.href); u.search = ''; u.searchParams.set('preview', ''); u.searchParams.set('v', GB_BUILD); // 버전을 붙여 예전 미리보기가 캐시로 뜨지 않게
     for (const k of ['api', 'local']) if (QS.has(k)) u.searchParams.set(k, QS.get(k)); return u.href; };
   function setPv(on, save = true) {
     sw.classList.toggle('on', on); pv.classList.toggle('on', on);
@@ -502,6 +502,7 @@ async function takeDown(ids) {
 refresh();
 const live = Relay.subscribe ? Relay.subscribe(refresh) : false; // 실시간 알림 지원 시 즉시 갱신
 setInterval(refresh, live ? 5000 : 1500);
+gbAutoUpdate();
 </script>
 </body>
 </html>

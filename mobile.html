@@ -415,7 +415,7 @@
 </style>
 </head>
 <body data-scene="s-intro" class="warping hold">
-<div class="ver">v1209-1341</div>
+<div class="ver">v1209-1358</div>
 <div id="warp" aria-hidden="true"><i class="wl ci" style="--k:0;--c:#1673ff;--r:40deg"></i><i class="wl sq" style="--k:1;--c:#39b8ff;--r:-50deg"></i><i class="wl ci" style="--k:2;--c:#8fe6ff;--r:35deg"></i><i class="wl sq" style="--k:3;--c:#0b5bd6;--r:-30deg"></i><i class="wl ci" style="--k:4;--c:#19c3ff;--r:60deg"></i><i class="wl sq" style="--k:5;--c:#bfefff;--r:-45deg"></i><i class="wp" style="--a:165deg;--d:1.04s"></i><i class="wp" style="--a:202deg;--d:0.72s"></i><i class="wp" style="--a:37deg;--d:0.90s"></i><i class="wp" style="--a:48deg;--d:0.40s"></i><i class="wp" style="--a:29deg;--d:1.00s"></i><i class="wp" style="--a:109deg;--d:0.04s"></i><i class="wp" style="--a:222deg;--d:0.46s"></i><i class="wp" style="--a:123deg;--d:0.10s"></i><i class="wp" style="--a:217deg;--d:0.07s"></i><i class="wp" style="--a:289deg;--d:0.14s"></i><i class="wp" style="--a:114deg;--d:0.69s"></i><i class="wp" style="--a:298deg;--d:1.04s"></i><i class="wp" style="--a:295deg;--d:0.64s"></i><i class="wp" style="--a:25deg;--d:1.07s"></i><i class="wp" style="--a:23deg;--d:0.61s"></i><i class="wp" style="--a:68deg;--d:0.32s"></i><i class="wp" style="--a:73deg;--d:0.59s"></i><i class="wp" style="--a:292deg;--d:0.34s"></i><i class="wp" style="--a:349deg;--d:0.20s"></i><i class="wp" style="--a:297deg;--d:0.63s"></i><i class="wp" style="--a:96deg;--d:0.41s"></i><i class="wp" style="--a:280deg;--d:0.78s"></i><i class="wp" style="--a:288deg;--d:0.07s"></i><i class="wp" style="--a:105deg;--d:0.55s"></i><i class="wp" style="--a:272deg;--d:0.47s"></i><i class="wp" style="--a:160deg;--d:0.51s"></i><i class="wp" style="--a:232deg;--d:0.40s"></i><i class="wp" style="--a:127deg;--d:0.87s"></i><div class="emblem"></div><div class="wtitle"><small>NEW YEAR COUNTDOWN</small>2027 새해, 우리는 해</div><div class="wflash"></div><div class="wskip">TAP TO SKIP</div></div>
 <div id="fx" aria-hidden="true">
   <div class="tunnel"><i style="--k:0"></i><i style="--k:1"></i><i style="--k:2"></i><i style="--k:3"></i><i style="--k:4"></i><i style="--k:5"></i></div>
@@ -843,7 +843,19 @@ function localRelay() {
   };
 }
 
-const GB_BUILD = '1209-1341'; // 빌드 버전 (build_repo.py가 '월일-시분'으로 채움) — 콘솔이 외벽 화면 버전과 비교
+const GB_BUILD = '1209-1358'; // 빌드 버전 (build_repo.py가 '월일-시분'으로 채움) — 콘솔이 외벽 화면 버전과 비교
+// 새 버전 자동 반영: 1분마다 이 페이지의 최신 파일을 캐시 없이 받아 버전이 바뀌었으면 새로고침 (외벽·콘솔 전용)
+// 외벽은 새로고침해도 떠 있던 메시지를 그대로 이어서 띄우므로 안전. 받아 둔 최신 파일이 브라우저 캐시를 갱신해서 새로고침하면 바로 새 버전
+function gbAutoUpdate(ms = 60000) {
+  if (location.protocol === 'file:' || GB_BUILD.startsWith('__')) return;
+  setInterval(async () => {
+    try {
+      const r = await fetch(location.pathname, { cache: 'reload' }); if (!r.ok) return;
+      const m = (await r.text()).match(/const GB_BUILD = '(\d{4}-\d{4})'/);
+      if (m && m[1] !== GB_BUILD) location.reload();
+    } catch (e) {}
+  }, ms);
+}
 const DEFAULT_CONFIG = { capture_mode: 'both', review_mode: 'on', wall_multi: '1', wall_layout: '{}', wall_hold: '10', wall_pin: '[]', wall_shuffle: 'off', wall_test: 'off' }; // review_mode: on(검수) | off(검수 없이 바로 송출)
 // 외벽에 머무는 시간 (검수 콘솔 「머무는 시간」): '10' · '30' · '60'초, 'keep' = 계속 (다음 사람이 기다릴 때만 가장 오래된 것부터 교대)
 const GB_HOLDS = { '10': '10초', '30': '30초', '60': '1분', keep: '계속' };
