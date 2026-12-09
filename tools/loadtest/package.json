@@ -1,0 +1,6 @@
+{
+  "name": "woori-guestbook-loadtest",
+  "private": true,
+  "description": "「우리 새해 방명록」 동시 접속 시뮬레이션 (모의 Supabase + 가상 관객 폰 + 실제 콘솔·외벽 화면)",
+  "dependencies": { "@supabase/supabase-js": "^2.120.0", "ws": "^8.18.0" }
+}

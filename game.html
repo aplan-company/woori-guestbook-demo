@@ -348,8 +348,10 @@ function supabaseRelay(url, key, staffKey) {
       }
       if (!path) throw new Error('파일 없음(이미 파기됨)');
       const r = await fetch(sb.storage.from(BUCKET).getPublicUrl(path).data.publicUrl, { cache: 'no-store' });
-      if (!r.ok) throw new Error('파일 없음(이미 파기됨)');
-      return r.blob();
+      if (!r.ok) throw new Error(r.status === 400 || r.status === 404 ? '파일 없음(이미 파기됨)' : '파일 받기 실패 (' + r.status + ')');
+      // r.blob()으로 만든 파일은 송출이 끝나고 버려도 크롬이 메모리에서 놓아주지 않음(외벽 장시간 점검에서 메시지마다 약 1MB씩 쌓임)
+      // → 내용을 한 번 읽어 새 Blob으로 만들면 다 쓴 뒤 제대로 정리됨
+      return new Blob([await r.arrayBuffer()], { type: r.headers.get('content-type') || '' });
     },
     async setStatus(id, status, side = '') {
       const { data, error } = await sb.rpc('staff_set_status', { p_key: staffKey, p_id: id, p_status: status, p_side: side });
@@ -484,7 +486,7 @@ function localRelay() {
   };
 }
 
-const GB_BUILD = '1209-1446'; // 빌드 버전 (build_repo.py가 '월일-시분'으로 채움) — 콘솔이 외벽 화면 버전과 비교
+const GB_BUILD = '1209-1534'; // 빌드 버전 (build_repo.py가 '월일-시분'으로 채움) — 콘솔이 외벽 화면 버전과 비교
 // 새 버전 자동 반영: 1분마다 이 페이지의 최신 파일을 캐시 없이 받아 버전이 바뀌었으면 새로고침 (외벽·콘솔 전용)
 // 외벽은 새로고침해도 떠 있던 메시지를 그대로 이어서 띄우므로 안전. 받아 둔 최신 파일이 브라우저 캐시를 갱신해서 새로고침하면 바로 새 버전
 function gbAutoUpdate(ms = 60000) {
@@ -774,18 +776,22 @@ const queue = [];          // 승인된 항목 {id, message}
 const seen = new Set();    // 큐에 넣었거나 송출한 id
 const ready = new Map();   // id → objectURL (미리 받은 영상)
 const loading = new Set();
+const fileFails = new Map(); // id → 파일 받기 실패 횟수
 let pendingList = [];      // 아직 검수 중인 항목 (미리 받기 대상)
 let paused = false, played = 0, lastErr = '';
 let reviewOff = false;     // 검수 OFF: 접수 즉시 송출 대기열로
 const autoOk = new Set();
 
-let polling = false, pollAgain = false;
+let polling = false, pollAgain = false, lastPoll = 0, pollT = 0;
 const RESUME_MAX = 12 * 3600 * 1000; // 송출 화면이 다시 켜질 때 이어서 띄울 '송출 중' 기록의 최대 나이 (그보다 오래된 건 지난 행사 기록)
 async function poll() {
   if (PREVIEW) return previewPoll();
   if (paused) return;
   if (polling) { pollAgain = true; return; }
-  polling = true;
+  // 실시간 알림이 연달아 와도 목록 전체를 다시 받는 건 1.5초에 한 번까지 (대기 목록이 길 때 데이터 사용량 절약)
+  const wait = lastPoll + POLL_MS - Date.now();
+  if (wait > 0) { if (!pollT) pollT = setTimeout(() => { pollT = 0; poll(); }, wait); return; }
+  polling = true; lastPoll = Date.now();
   try {
     const items = await Relay.list('pending,approved,playing');
     const active = new Set(items.map(x => x.id));
@@ -797,11 +803,13 @@ async function poll() {
         if (Date.now() - (it.updatedAt || it.createdAt || 0) > RESUME_MAX) { it.status = 'played'; Relay.setStatus(it.id, 'played', it.side).catch(() => {}); continue; }
         seen.add(it.id); it.resume = true; queue.push(it); // 원래 벽(side)으로 먼저 돌아감
       } }
-    const alive = new Set(items.filter(x => x.status === 'approved' || x.status === 'playing').map(x => x.id));
     for (const it of items) {
       if (it.status === 'pending' && reviewOff && !autoOk.has(it.id)) { autoOk.add(it.id); it.status = 'approved'; Relay.setStatus(it.id, 'approved').catch(() => autoOk.delete(it.id)); }
       if (it.status === 'approved' && !seen.has(it.id)) { seen.add(it.id); queue.push(it); }
     }
+    // 살아 있는 목록은 위에서 이 화면이 직접 승인한 것(검수 OFF)까지 넣은 뒤에 만듦
+    // (예전엔 승인 전에 만들어서, 검수 OFF일 때 외벽이 먼저 승인한 메시지가 대기열에서 빠진 채 영영 안 나왔음 — 시뮬레이션에서 발견)
+    const alive = new Set(items.filter(x => x.status === 'approved' || x.status === 'playing').map(x => x.id));
     pendingList = items.filter(x => x.status === 'pending');
     // 검수 콘솔에서 「내리기」(송출 완료·파기) 된 항목: 외벽에서 바로 내리고, 대기열에서도 뺌
     for (const e of onAir.values()) if (!e.done && !e.test && !alive.has(e.id)) { e.remote = true; e.finish(); }
@@ -824,8 +832,10 @@ async function preload() {
     Relay.getFile(it.id).then(blob => {
       ready.set(it.id, URL.createObjectURL(blob));
       schedule();
-    }).catch(e => { // 파일이 없으면(이미 파기 등) 건너뜀
+    }).catch(e => { // 파일이 없으면(이미 파기 등) 건너뜀. 잠깐 끊긴 거면 다음 확인 때 다시 받도록 3번까지는 다시 시도
       const qi = queue.findIndex(q => q.id === it.id); if (qi >= 0) queue.splice(qi, 1);
+      const n = (fileFails.get(it.id) || 0) + 1; fileFails.set(it.id, n);
+      if (n < 3 && !/파기/.test(e.message)) seen.delete(it.id);
       lastErr = e.message;
     }).finally(() => loading.delete(it.id));
   }
