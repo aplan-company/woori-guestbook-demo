@@ -19,9 +19,9 @@ const Relay = API ? gasRelay(API) : USE_SB ? supabaseRelay(SB_URL, SB_KEY, STAFF
 const RELAY_KEY = API || (USE_SB ? SB_URL : 'local'); // 접수 기록이 어느 중간지점 것인지 구분
 
 // ===== 동시 송출 창 배치 후보 (검수 콘솔에서 고르고, 외벽이 그대로 사용) =====
-// 벽 한 면 1080×1920 중 하단 브랜드 위 영역(24,24 ~ 1056,1690)을 겹침 없이 빈틈없이 채움. 각 칸 [x, y, w, h]
+// 벽 한 면 1080×1920 전체(24,24 ~ 1056,1896 — 사진·영상이 뜨면 하단 문구·로고를 숨기고 끝까지 채움)를 겹침 없이 빈틈없이 채움. 각 칸 [x, y, w, h]
 const GB_LAYOUTS = (() => {
-  const X = 24, Y = 24, W = 1032, H = 1666, G = 20, hw = (W - G) / 2, hh = (H - G) / 2;
+  const X = 24, Y = 24, W = 1032, H = 1872, G = 20, hw = (W - G) / 2, hh = (H - G) / 2;
   const r = (x, y, w, h) => [X + x, Y + y, w, h];
   const rows = n => Array.from({ length: n }, (_, i) => r(0, i * (H + G) / n, W, (H - (n - 1) * G) / n));
   return {
@@ -29,7 +29,7 @@ const GB_LAYOUTS = (() => {
     2: {
       rows:    { name: '위 · 아래', a: rows(2) },
       cols:    { name: '좌 · 우', a: [r(0, 0, hw, H), r(hw + G, 0, hw, H)] },
-      bigtop:  { name: '위가 크게', a: [r(0, 0, W, 1030), r(0, 1050, W, H - 1050)] },
+      bigtop:  { name: '위가 크게', a: [r(0, 0, W, 1160), r(0, 1180, W, H - 1180)] },
       bigleft: { name: '왼쪽이 크게', a: [r(0, 0, 620, H), r(640, 0, W - 640, H)] },
     },
     3: {
@@ -41,7 +41,7 @@ const GB_LAYOUTS = (() => {
     4: {
       grid:    { name: '2 × 2', a: [r(0, 0, hw, hh), r(hw + G, 0, hw, hh), r(0, hh + G, hw, hh), r(hw + G, hh + G, hw, hh)] },
       top1:    { name: '위 하나 + 아래 셋', a: [r(0, 0, W, hh), ...[0, 1, 2].map(i => r(i * (W + G) / 3, hh + G, (W - 2 * G) / 3, hh))] },
-      brick:   { name: '벽돌 엇갈림', a: [r(0, 0, hw, 920), r(0, 940, hw, H - 940), r(hw + G, 0, hw, H - 940), r(hw + G, H - 920, hw, 920)] },
+      brick:   { name: '벽돌 엇갈림', a: [r(0, 0, hw, 1035), r(0, 1055, hw, H - 1055), r(hw + G, 0, hw, H - 1055), r(hw + G, H - 1035, hw, 1035)] },
       stack:   { name: '가로 띠 4단', a: rows(4) },
     },
   };
@@ -51,7 +51,7 @@ const GB_MAX = 10;
 function gbRng(seed) { let a = seed >>> 0; return () => { a = (a + 0x6D2B79F5) >>> 0; let t = a; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
 // style: even(고르게) · hero(크게 하나 + 나머지) · mosaic(크기 섞기, seed마다 다름)
 function gbGenLayout(n, style, seed) {
-  const X = 24, Y = 24, W = 1032, H = 1666, G = 20, MIN = n <= 4 ? 300 : n <= 7 ? 240 : 200;
+  const X = 24, Y = 24, W = 1032, H = 1872, G = 20, MIN = n <= 4 ? 300 : n <= 7 ? 240 : 200;
   for (let tryN = 0; tryN < 60; tryN++) {
     const rng = gbRng((seed || 1) * 7919 + tryN * 104729 + n * 31), out = [];
     const rec = (x, y, w, h, m, depth) => {
