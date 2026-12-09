@@ -440,18 +440,22 @@ const queue = [];          // 승인된 항목 {id, message}
 const seen = new Set();    // 큐에 넣었거나 송출한 id
 const ready = new Map();   // id → objectURL (미리 받은 영상)
 const loading = new Set();
+const fileFails = new Map(); // id → 파일 받기 실패 횟수
 let pendingList = [];      // 아직 검수 중인 항목 (미리 받기 대상)
 let paused = false, played = 0, lastErr = '';
 let reviewOff = false;     // 검수 OFF: 접수 즉시 송출 대기열로
 const autoOk = new Set();
 
-let polling = false, pollAgain = false;
+let polling = false, pollAgain = false, lastPoll = 0, pollT = 0;
 const RESUME_MAX = 12 * 3600 * 1000; // 송출 화면이 다시 켜질 때 이어서 띄울 '송출 중' 기록의 최대 나이 (그보다 오래된 건 지난 행사 기록)
 async function poll() {
   if (PREVIEW) return previewPoll();
   if (paused) return;
   if (polling) { pollAgain = true; return; }
-  polling = true;
+  // 실시간 알림이 연달아 와도 목록 전체를 다시 받는 건 1.5초에 한 번까지 (대기 목록이 길 때 데이터 사용량 절약)
+  const wait = lastPoll + POLL_MS - Date.now();
+  if (wait > 0) { if (!pollT) pollT = setTimeout(() => { pollT = 0; poll(); }, wait); return; }
+  polling = true; lastPoll = Date.now();
   try {
     const items = await Relay.list('pending,approved,playing');
     const active = new Set(items.map(x => x.id));
@@ -463,11 +467,13 @@ async function poll() {
         if (Date.now() - (it.updatedAt || it.createdAt || 0) > RESUME_MAX) { it.status = 'played'; Relay.setStatus(it.id, 'played', it.side).catch(() => {}); continue; }
         seen.add(it.id); it.resume = true; queue.push(it); // 원래 벽(side)으로 먼저 돌아감
       } }
-    const alive = new Set(items.filter(x => x.status === 'approved' || x.status === 'playing').map(x => x.id));
     for (const it of items) {
       if (it.status === 'pending' && reviewOff && !autoOk.has(it.id)) { autoOk.add(it.id); it.status = 'approved'; Relay.setStatus(it.id, 'approved').catch(() => autoOk.delete(it.id)); }
       if (it.status === 'approved' && !seen.has(it.id)) { seen.add(it.id); queue.push(it); }
     }
+    // 살아 있는 목록은 위에서 이 화면이 직접 승인한 것(검수 OFF)까지 넣은 뒤에 만듦
+    // (예전엔 승인 전에 만들어서, 검수 OFF일 때 외벽이 먼저 승인한 메시지가 대기열에서 빠진 채 영영 안 나왔음 — 시뮬레이션에서 발견)
+    const alive = new Set(items.filter(x => x.status === 'approved' || x.status === 'playing').map(x => x.id));
     pendingList = items.filter(x => x.status === 'pending');
     // 검수 콘솔에서 「내리기」(송출 완료·파기) 된 항목: 외벽에서 바로 내리고, 대기열에서도 뺌
     for (const e of onAir.values()) if (!e.done && !e.test && !alive.has(e.id)) { e.remote = true; e.finish(); }
@@ -490,8 +496,10 @@ async function preload() {
     Relay.getFile(it.id).then(blob => {
       ready.set(it.id, URL.createObjectURL(blob));
       schedule();
-    }).catch(e => { // 파일이 없으면(이미 파기 등) 건너뜀
+    }).catch(e => { // 파일이 없으면(이미 파기 등) 건너뜀. 잠깐 끊긴 거면 다음 확인 때 다시 받도록 3번까지는 다시 시도
       const qi = queue.findIndex(q => q.id === it.id); if (qi >= 0) queue.splice(qi, 1);
+      const n = (fileFails.get(it.id) || 0) + 1; fileFails.set(it.id, n);
+      if (n < 3 && !/파기/.test(e.message)) seen.delete(it.id);
       lastErr = e.message;
     }).finally(() => loading.delete(it.id));
   }

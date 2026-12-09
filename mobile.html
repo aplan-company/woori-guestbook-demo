@@ -415,7 +415,7 @@
 </style>
 </head>
 <body data-scene="s-intro" class="warping hold">
-<div class="ver">v1209-1446</div>
+<div class="ver">v1209-1534</div>
 <div id="warp" aria-hidden="true"><i class="wl ci" style="--k:0;--c:#1673ff;--r:40deg"></i><i class="wl sq" style="--k:1;--c:#39b8ff;--r:-50deg"></i><i class="wl ci" style="--k:2;--c:#8fe6ff;--r:35deg"></i><i class="wl sq" style="--k:3;--c:#0b5bd6;--r:-30deg"></i><i class="wl ci" style="--k:4;--c:#19c3ff;--r:60deg"></i><i class="wl sq" style="--k:5;--c:#bfefff;--r:-45deg"></i><i class="wp" style="--a:165deg;--d:1.04s"></i><i class="wp" style="--a:202deg;--d:0.72s"></i><i class="wp" style="--a:37deg;--d:0.90s"></i><i class="wp" style="--a:48deg;--d:0.40s"></i><i class="wp" style="--a:29deg;--d:1.00s"></i><i class="wp" style="--a:109deg;--d:0.04s"></i><i class="wp" style="--a:222deg;--d:0.46s"></i><i class="wp" style="--a:123deg;--d:0.10s"></i><i class="wp" style="--a:217deg;--d:0.07s"></i><i class="wp" style="--a:289deg;--d:0.14s"></i><i class="wp" style="--a:114deg;--d:0.69s"></i><i class="wp" style="--a:298deg;--d:1.04s"></i><i class="wp" style="--a:295deg;--d:0.64s"></i><i class="wp" style="--a:25deg;--d:1.07s"></i><i class="wp" style="--a:23deg;--d:0.61s"></i><i class="wp" style="--a:68deg;--d:0.32s"></i><i class="wp" style="--a:73deg;--d:0.59s"></i><i class="wp" style="--a:292deg;--d:0.34s"></i><i class="wp" style="--a:349deg;--d:0.20s"></i><i class="wp" style="--a:297deg;--d:0.63s"></i><i class="wp" style="--a:96deg;--d:0.41s"></i><i class="wp" style="--a:280deg;--d:0.78s"></i><i class="wp" style="--a:288deg;--d:0.07s"></i><i class="wp" style="--a:105deg;--d:0.55s"></i><i class="wp" style="--a:272deg;--d:0.47s"></i><i class="wp" style="--a:160deg;--d:0.51s"></i><i class="wp" style="--a:232deg;--d:0.40s"></i><i class="wp" style="--a:127deg;--d:0.87s"></i><div class="emblem"></div><div class="wtitle"><small>NEW YEAR COUNTDOWN</small>2027 새해, 우리는 해</div><div class="wflash"></div><div class="wskip">TAP TO SKIP</div></div>
 <div id="fx" aria-hidden="true">
   <div class="tunnel"><i style="--k:0"></i><i style="--k:1"></i><i style="--k:2"></i><i style="--k:3"></i><i style="--k:4"></i><i style="--k:5"></i></div>
@@ -707,8 +707,10 @@ function supabaseRelay(url, key, staffKey) {
       }
       if (!path) throw new Error('파일 없음(이미 파기됨)');
       const r = await fetch(sb.storage.from(BUCKET).getPublicUrl(path).data.publicUrl, { cache: 'no-store' });
-      if (!r.ok) throw new Error('파일 없음(이미 파기됨)');
-      return r.blob();
+      if (!r.ok) throw new Error(r.status === 400 || r.status === 404 ? '파일 없음(이미 파기됨)' : '파일 받기 실패 (' + r.status + ')');
+      // r.blob()으로 만든 파일은 송출이 끝나고 버려도 크롬이 메모리에서 놓아주지 않음(외벽 장시간 점검에서 메시지마다 약 1MB씩 쌓임)
+      // → 내용을 한 번 읽어 새 Blob으로 만들면 다 쓴 뒤 제대로 정리됨
+      return new Blob([await r.arrayBuffer()], { type: r.headers.get('content-type') || '' });
     },
     async setStatus(id, status, side = '') {
       const { data, error } = await sb.rpc('staff_set_status', { p_key: staffKey, p_id: id, p_status: status, p_side: side });
@@ -843,7 +845,7 @@ function localRelay() {
   };
 }
 
-const GB_BUILD = '1209-1446'; // 빌드 버전 (build_repo.py가 '월일-시분'으로 채움) — 콘솔이 외벽 화면 버전과 비교
+const GB_BUILD = '1209-1534'; // 빌드 버전 (build_repo.py가 '월일-시분'으로 채움) — 콘솔이 외벽 화면 버전과 비교
 // 새 버전 자동 반영: 1분마다 이 페이지의 최신 파일을 캐시 없이 받아 버전이 바뀌었으면 새로고침 (외벽·콘솔 전용)
 // 외벽은 새로고침해도 떠 있던 메시지를 그대로 이어서 띄우므로 안전. 받아 둔 최신 파일이 브라우저 캐시를 갱신해서 새로고침하면 바로 새 버전
 function gbAutoUpdate(ms = 60000) {
@@ -1132,8 +1134,9 @@ function applyConfig(c) {
   document.body.classList.toggle('forcePhoto', forcePhoto);
   setCapMode(forcePhoto ? 'photo' : capMode);
 }
+// 관객 폰은 실시간 연결(Realtime)을 쓰지 않고 가끔 확인만 함: 폰마다 실시간 연결을 열면 사람이 몰릴 때
+// Supabase 무료 한도(동시 연결 200·초당 메시지 100)를 바로 넘어서 콘솔·외벽 연결까지 끊김 (6시간 시뮬레이션 결과)
 Relay.getConfig && Relay.getConfig().then(applyConfig).catch(() => {});
-Relay.subscribeConfig && Relay.subscribeConfig(applyConfig);
 setInterval(() => Relay.getConfig && Relay.getConfig().then(applyConfig).catch(() => {}), 20000);
 
 $('b-rec').onclick = async () => {
@@ -1244,9 +1247,8 @@ function watch(id) {
     }
   };
   check();
-  if (Relay.subscribe && !watch.live) watch.live = Relay.subscribe(() => watch.check && watch.check());
   watch.check = check;
-  pollTimer = setInterval(check, watch.live ? 5000 : 3000);
+  pollTimer = setInterval(check, 4000); // 실시간 연결 없이 4초마다 확인 (위 설명 참고)
 }
 function done(title, desc, icon = '') {
   clearInterval(pollTimer);

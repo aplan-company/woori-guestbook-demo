@@ -122,8 +122,10 @@ function supabaseRelay(url, key, staffKey) {
       }
       if (!path) throw new Error('파일 없음(이미 파기됨)');
       const r = await fetch(sb.storage.from(BUCKET).getPublicUrl(path).data.publicUrl, { cache: 'no-store' });
-      if (!r.ok) throw new Error('파일 없음(이미 파기됨)');
-      return r.blob();
+      if (!r.ok) throw new Error(r.status === 400 || r.status === 404 ? '파일 없음(이미 파기됨)' : '파일 받기 실패 (' + r.status + ')');
+      // r.blob()으로 만든 파일은 송출이 끝나고 버려도 크롬이 메모리에서 놓아주지 않음(외벽 장시간 점검에서 메시지마다 약 1MB씩 쌓임)
+      // → 내용을 한 번 읽어 새 Blob으로 만들면 다 쓴 뒤 제대로 정리됨
+      return new Blob([await r.arrayBuffer()], { type: r.headers.get('content-type') || '' });
     },
     async setStatus(id, status, side = '') {
       const { data, error } = await sb.rpc('staff_set_status', { p_key: staffKey, p_id: id, p_status: status, p_side: side });

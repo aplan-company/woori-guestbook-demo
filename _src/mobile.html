@@ -798,8 +798,9 @@ function applyConfig(c) {
   document.body.classList.toggle('forcePhoto', forcePhoto);
   setCapMode(forcePhoto ? 'photo' : capMode);
 }
+// 관객 폰은 실시간 연결(Realtime)을 쓰지 않고 가끔 확인만 함: 폰마다 실시간 연결을 열면 사람이 몰릴 때
+// Supabase 무료 한도(동시 연결 200·초당 메시지 100)를 바로 넘어서 콘솔·외벽 연결까지 끊김 (6시간 시뮬레이션 결과)
 Relay.getConfig && Relay.getConfig().then(applyConfig).catch(() => {});
-Relay.subscribeConfig && Relay.subscribeConfig(applyConfig);
 setInterval(() => Relay.getConfig && Relay.getConfig().then(applyConfig).catch(() => {}), 20000);
 
 $('b-rec').onclick = async () => {
@@ -910,9 +911,8 @@ function watch(id) {
     }
   };
   check();
-  if (Relay.subscribe && !watch.live) watch.live = Relay.subscribe(() => watch.check && watch.check());
   watch.check = check;
-  pollTimer = setInterval(check, watch.live ? 5000 : 3000);
+  pollTimer = setInterval(check, 4000); // 실시간 연결 없이 4초마다 확인 (위 설명 참고)
 }
 function done(title, desc, icon = '') {
   clearInterval(pollTimer);
