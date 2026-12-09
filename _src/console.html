@@ -409,7 +409,7 @@ function renderAir(playing) {
     if (!a) {
       const el = document.createElement('div'); el.className = 'ac' + (x.rear ? ' rear' : '');
       const isPhoto = String(x.mime || '').startsWith('image');
-      el.innerHTML = `${isPhoto ? '<img class="th" alt="">' : '<video class="th" muted loop playsinline autoplay></video>'}
+      el.innerHTML = `<img class="th" alt="">
         <div class="bd"><div class="am"></div><div class="at"></div><div class="gone2">외벽 화면에는 없어요 · 내려서 정리해 주세요</div><div class="ab"><button class="pin"></button><button class="down">내리기</button></div></div>`;
       el.querySelector('.am').textContent = x.message || '(문구 없음)';
       a = { el, url: '', it: x }; airCards.set(x.id, a);
@@ -419,7 +419,9 @@ function renderAir(playing) {
         catch (e) { toast('고정 실패: ' + e.message); }
       };
       el.querySelector('.down').onclick = () => takeDown([x.id]);
-      Relay.getFile(x.id).then(blob => { if (!airCards.has(x.id)) return; a.url = URL.createObjectURL(blob); el.querySelector('.th').src = a.url; }).catch(() => {});
+      // 썸네일은 영상 한 장면만 그림으로 떠서 보여 줌 (작은 영상을 여러 개 계속 재생하면 PC가 버거워 검게 나올 수 있음)
+      Relay.getFile(x.id).then(async blob => { if (!airCards.has(x.id)) return; a.url = URL.createObjectURL(blob);
+        el.querySelector('.th').src = isPhoto ? a.url : await videoStill(a.url); }).catch(() => {});
       box.appendChild(el);
     }
     a.it = x; setPinUi(a, pinIds.includes(x.id));
@@ -427,6 +429,18 @@ function renderAir(playing) {
   box.querySelector('.airEmpty')?.remove();
   if (!playing.length && !box.querySelector('.airEmpty')) box.innerHTML = '<div class="airEmpty">지금 외벽에 떠 있는 메시지가 없어요</div>';
   tickAir();
+}
+function videoStill(url) {
+  return new Promise((res, rej) => {
+    const v = document.createElement('video'); v.muted = true; v.playsInline = true; v.preload = 'auto';
+    const done = (ok) => { clearTimeout(t); v.removeAttribute('src'); v.load(); ok ? res(ok) : rej(new Error('썸네일 실패')); };
+    const t = setTimeout(() => done(''), 8000);
+    v.onloadeddata = () => { v.currentTime = Math.min(.5, (v.duration || 1) / 2); };
+    v.onseeked = () => { try { const c = document.createElement('canvas'); c.width = 180; c.height = Math.round(180 * (v.videoHeight || 16) / (v.videoWidth || 9));
+      c.getContext('2d').drawImage(v, 0, 0, c.width, c.height); done(c.toDataURL('image/jpeg', .8)); } catch (e) { done(''); } };
+    v.onerror = () => done('');
+    v.src = url;
+  });
 }
 // 외벽 화면 신호(wall_seen): 버전이 콘솔과 같은지, 최근에 신호가 왔는지, 지금 띄운 메시지가 무엇인지
 let wallSeen = null;
