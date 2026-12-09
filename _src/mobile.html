@@ -412,6 +412,75 @@
   .foot .sep { width:1px; height:15px; background:var(--ink); opacity:.25; }
   .kicker { font-family:"Wooridaum",sans-serif; font-weight:700; font-size:19px; letter-spacing:-.01em; color:#3aa8ff; }
   .mode { position:fixed; right:10px; bottom:6px; font-size:10px; color:rgba(11,31,58,.35); z-index:9; }
+
+  /* ===== 디자인: 키네틱 타이포 (외벽과 같은 톤 — 단색 우리 블루 + 남색 도형 + 흰 글자, 각진 버튼) ===== */
+  :root { --kb:#1260f5; --kn:#0a1a4a; }
+  html, body { background:var(--kb); color:#fff; }
+  #fx { background:var(--kb); }
+  .b1 { --flat:var(--kn); --grad:linear-gradient(var(--kn), var(--kn)); }
+  .b2 { --flat:#fff; --grad:linear-gradient(#fff,#fff); border-radius:0 !important; }
+  body.soft .b1 { box-shadow:10px 10px 0 rgba(4,12,40,.35); }
+  body[data-scene="s-consent"] .b1 { --grad:linear-gradient(var(--kn), var(--kn)); border-radius:0; }
+  body[data-scene="s-msg"] .b1 { border-radius:0; }
+  body[data-scene="s-intro"] .b1 { border-radius:0 0 50vw 50vw / 0 0 56vw 56vw; }
+  body[data-wait="scan"] .b1 { --grad:linear-gradient(160deg, #0a1a4a, #10307a); }
+  .hd, body[data-scene="s-intro"] .hd, body[data-wait="done"] .hd { color:#fff; }
+  .kicker { color:#fff; display:inline-block; align-self:flex-start; background:var(--kn); padding:4px 10px 5px; font-size:16px; }
+  .label { color:#fff; align-self:flex-start; background:var(--kn); padding:5px 8px; font-size:11.5px; }
+  h1 { color:#fff; font-size:34px; letter-spacing:-.04em; line-height:1.18; }
+  /* 글자가 아래에서 닦아 올라오듯 등장 */
+  h1 .ch, .state .ch { transform:translateY(45%); clip-path:inset(0 -10% 100% -10%); }
+  @keyframes chIn { to { opacity:1; transform:none; clip-path:inset(-20% -10% -20% -10%); } }
+  .screen.in h1 .ch, .state.in .ch { animation-timing-function:cubic-bezier(.7,0,.2,1); animation-duration:.55s; }
+  p { color:rgba(255,255,255,.82); }
+  .btn { border-radius:0; color:var(--kb); background:#fff; box-shadow:6px 6px 0 var(--kn); letter-spacing:-.01em; }
+  .btn:not(:disabled):not(.light):not(.line):not(.ghost) { background:#fff; box-shadow:6px 6px 0 var(--kn); }
+  .btn:active { transform:translate(4px,4px); box-shadow:2px 2px 0 var(--kn) !important; }
+  .btn:disabled { background:rgba(255,255,255,.28); color:rgba(255,255,255,.75); box-shadow:none; }
+  .btn.light { background:#fff; color:var(--kb); }
+  .btn.line { background:transparent; color:#fff; box-shadow:inset 0 0 0 2px #fff; }
+  .btn.ghost { border-radius:0; background:rgba(10,26,74,.55); }
+  .steps3 { color:#fff; } .steps3 span { border-radius:0; background:transparent; box-shadow:inset 0 0 0 1.5px #fff; color:#fff; font-weight:700; }
+  .steps3 b { color:#fff; } .steps3 i { background:rgba(255,255,255,.5); }
+  .chip { border-radius:0; background:transparent; color:#fff; box-shadow:inset 0 0 0 1.5px rgba(255,255,255,.85); }
+  .chip:active { background:#fff; color:var(--kb); }
+  input[type=text] { border-radius:0; }
+  .count { color:rgba(255,255,255,.75); }
+  .wallPrev { border-radius:0; background:var(--kn); box-shadow:6px 6px 0 rgba(4,12,40,.35); }
+  .wallPrev::before { color:#fff; opacity:.7; } .wallPrev:has(.hand:empty)::after { color:rgba(255,255,255,.7); }
+  .wallPrev .hand { color:#fff; text-shadow:0 3px 0 var(--kb); }
+  .agreeAll, body[data-scene="s-consent"] .agreeAll { border-radius:0; }
+  body[data-scene="s-consent"] .agreeAll { background:#fff; color:var(--kn); box-shadow:none; }
+  body[data-scene="s-consent"] .agreeAll input { accent-color:var(--kb); }
+  .term em, body[data-scene="s-consent"] .term em { border-radius:0; }
+  .sheet { border-radius:0; color:var(--ink); }
+  .sheet .btn, .sheet .btn:not(:disabled):not(.light):not(.line):not(.ghost) { background:var(--kb); color:#fff; box-shadow:5px 5px 0 var(--kn); }
+  .sheet .btn.line { background:#fff; color:var(--ink); box-shadow:inset 0 0 0 1.5px var(--line); }
+  .sheet p { color:var(--muted); }
+  .keep canvas { border-radius:0; }
+  .keepBar { border-radius:0; } .keepBar i { background:var(--kb); }
+  /* 촬영 화면 */
+  .win { border-radius:0; }
+  .frame { border-radius:0; border-color:#fff; border-width:2px; }
+  .frame::before, .frame::after { border-radius:0 !important; border-width:5px; width:28px; height:28px; }
+  .glowB { background:linear-gradient(180deg, rgba(10,26,74,0), rgba(10,26,74,.85)); }
+  .camWait { background:var(--kb); }
+  .camWait i { border-radius:0; background:#fff; box-shadow:8px 8px 0 var(--kn); animation:camSpin 1.4s cubic-bezier(.7,0,.2,1) infinite; }
+  @keyframes camSpin { to { transform:rotate(180deg); } }
+  .rec { background:#fff; }
+  .modeSw, .modeSw i, .modeSw button { border-radius:0; } .modeSw button.on { color:var(--kb); }
+  .ovMsg.hand { text-shadow:0 3px 0 var(--kb), 0 6px 18px rgba(0,0,0,.4); }
+  .pill { border-radius:0; }
+  .flip { border-radius:0; }
+  /* 대기 화면 */
+  .state { color:#fff; }
+  body[data-scene="s-wait"] .state, body[data-scene="s-wait"] #w-desc { text-shadow:none; }
+  #w-hint { color:#fff; }
+  .rise i { background:#fff; border-radius:0; }
+  .foot .sep { background:#fff; opacity:.5; }
+  #s-intro .sp-intro { position:relative; }
+  #s-intro .sp-intro::before { content:"2027"; position:absolute; left:0; right:0; top:calc(4vw - 18px); text-align:center; font:700 31vw/1 "Wooridaum",sans-serif; letter-spacing:-.06em; color:#fff; }
+  .mode { color:rgba(255,255,255,.45); } .ver { color:rgba(255,255,255,.5); }
 </style>
 </head>
 <body data-scene="s-intro" class="warping hold">
@@ -443,7 +512,7 @@
   <div class="grow"></div>
   <div class="steps3"><span><b>1</b>한마디 쓰기</span><i></i><span><b>2</b>셀피 찍기</span><i></i><span><b>3</b>외벽에 빛나기</span></div>
   <button class="btn" id="b-start">새해 인사 남기기</button>
-  <div class="foot"><img src="assets/ci_blue.png" alt="우리금융그룹"><i class="sep"></i><img class="sac" src="assets/sac_color.png" alt="예술의전당"></div>
+  <div class="foot"><img src="assets/ci_white.png" alt="우리금융그룹"><i class="sep"></i><img class="sac" src="assets/sac_white.png" alt="예술의전당"></div>
 </section>
 
 <!-- 1-1. 개인정보 동의 -->
@@ -557,7 +626,7 @@
   <button class="btn" id="b-retry" style="display:none">다시 보내기</button>
   <button class="btn line" id="b-keepAgain" style="display:none;margin-top:10px">내 새해 인사 영상 저장하기</button>
   <button class="btn line" id="b-again" style="display:none;margin-top:10px">새로 참여하기</button>
-  <div class="foot"><img src="assets/ci_blue.png" alt="우리금융그룹"><i class="sep"></i><img class="sac" src="assets/sac_color.png" alt="예술의전당"></div>
+  <div class="foot"><img src="assets/ci_white.png" alt="우리금융그룹"><i class="sep"></i><img class="sac" src="assets/sac_white.png" alt="예술의전당"></div>
 </section>
 
 <div class="sheetWrap soft" id="keepAsk"><div class="sheet">
