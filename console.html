@@ -430,7 +430,19 @@ function localRelay() {
   };
 }
 
-const GB_BUILD = '1209-1341'; // 빌드 버전 (build_repo.py가 '월일-시분'으로 채움) — 콘솔이 외벽 화면 버전과 비교
+const GB_BUILD = '1209-1358'; // 빌드 버전 (build_repo.py가 '월일-시분'으로 채움) — 콘솔이 외벽 화면 버전과 비교
+// 새 버전 자동 반영: 1분마다 이 페이지의 최신 파일을 캐시 없이 받아 버전이 바뀌었으면 새로고침 (외벽·콘솔 전용)
+// 외벽은 새로고침해도 떠 있던 메시지를 그대로 이어서 띄우므로 안전. 받아 둔 최신 파일이 브라우저 캐시를 갱신해서 새로고침하면 바로 새 버전
+function gbAutoUpdate(ms = 60000) {
+  if (location.protocol === 'file:' || GB_BUILD.startsWith('__')) return;
+  setInterval(async () => {
+    try {
+      const r = await fetch(location.pathname, { cache: 'reload' }); if (!r.ok) return;
+      const m = (await r.text()).match(/const GB_BUILD = '(\d{4}-\d{4})'/);
+      if (m && m[1] !== GB_BUILD) location.reload();
+    } catch (e) {}
+  }, ms);
+}
 const DEFAULT_CONFIG = { capture_mode: 'both', review_mode: 'on', wall_multi: '1', wall_layout: '{}', wall_hold: '10', wall_pin: '[]', wall_shuffle: 'off', wall_test: 'off' }; // review_mode: on(검수) | off(검수 없이 바로 송출)
 // 외벽에 머무는 시간 (검수 콘솔 「머무는 시간」): '10' · '30' · '60'초, 'keep' = 계속 (다음 사람이 기다릴 때만 가장 오래된 것부터 교대)
 const GB_HOLDS = { '10': '10초', '30': '30초', '60': '1분', keep: '계속' };
@@ -806,7 +818,7 @@ async function takeDown(ids) {
 // ---- 외벽 미리보기 (켜기/끄기는 이 PC에만 저장). 송출 화면을 ?preview(보기 전용)로 띄워 실제와 같은 장면·배치를 보여 줌
 (() => {
   const PV_LS = 'woori-gb-console-preview', pv = document.getElementById('pv'), box = document.getElementById('pvBox'), sw = document.getElementById('pvswitch');
-  const src = () => { const u = new URL('game.html', location.href); u.search = ''; u.searchParams.set('preview', '');
+  const src = () => { const u = new URL('game.html', location.href); u.search = ''; u.searchParams.set('preview', ''); u.searchParams.set('v', GB_BUILD); // 버전을 붙여 예전 미리보기가 캐시로 뜨지 않게
     for (const k of ['api', 'local']) if (QS.has(k)) u.searchParams.set(k, QS.get(k)); return u.href; };
   function setPv(on, save = true) {
     sw.classList.toggle('on', on); pv.classList.toggle('on', on);
@@ -824,6 +836,7 @@ async function takeDown(ids) {
 refresh();
 const live = Relay.subscribe ? Relay.subscribe(refresh) : false; // 실시간 알림 지원 시 즉시 갱신
 setInterval(refresh, live ? 5000 : 1500);
+gbAutoUpdate();
 </script>
 </body>
 </html>
