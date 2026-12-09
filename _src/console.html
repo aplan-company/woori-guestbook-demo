@@ -130,7 +130,7 @@
   .pvHd { display:flex; align-items:center; gap:8px; padding:9px 10px 9px 14px; color:#fff; font-size:13px; font-weight:700; }
   .pvHd .dot { width:8px; height:8px; border-radius:50%; background:#ff4d5e; box-shadow:0 0 0 4px rgba(255,77,94,.25); animation: breathe 1.6s ease-in-out infinite; }
   .pvHd small { font-weight:400; opacity:.65; } .pvHd .sp { flex:1; }
-  .pvHd button { border:0; cursor:pointer; color:#fff; background:rgba(255,255,255,.14); font-size:12px; font-weight:700; padding:6px 10px; border-radius:999px; }
+  .pvHd button { border:0; cursor:pointer; color:#fff; background:rgba(255,255,255,.14); font-size:12px; font-weight:700; padding:6px 10px; border-radius:999px; white-space:nowrap; flex:none; } .pvHd #pvReload { font-size:15px; padding:4px 10px; }
   .pvHd button:hover { background:rgba(255,255,255,.26); }
   .pv iframe { display:block; width:100%; aspect-ratio:2160/1920; border:0; background:#000; pointer-events:none; }
   .toast { position:fixed; left:50%; bottom:24px; transform:translateX(-50%); z-index:9; background:var(--ink); color:#fff; padding:12px 18px; border-radius:999px; font-size:14px; opacity:0; transition:opacity .3s; }
@@ -162,7 +162,7 @@
 </section>
 <main id="list"><div class="empty"><i></i>검수 대기 중인 영상이 없어요</div></main>
 <div class="toast" id="toast"></div>
-<div class="pv" id="pv"><div class="pvHd"><i class="dot"></i>외벽 미리보기 <small>왼쪽 벽 · 오른쪽 벽 (보기 전용)</small><span class="sp"></span><button id="pvSize">크게</button><button id="pvClose">닫기 ✕</button></div><div id="pvBox"></div></div>
+<div class="pv" id="pv"><div class="pvHd"><i class="dot"></i>외벽 미리보기 <small>왼쪽 벽 · 오른쪽 벽 (보기 전용)</small><span class="sp"></span><button id="pvReload" title="미리보기 화면만 새로고침해요 (외벽 송출 화면에는 영향 없음)">⟳</button><button id="pvSize">크게</button><button id="pvClose">닫기 ✕</button></div><div id="pvBox"></div></div>
 <div class="brandbar"><b>2027 새해, 우리는 해</b><i></i><img src="assets/ci_blue.png" alt="우리금융그룹"><i></i><img class="sac" src="assets/sac_color.png" alt="예술의전당"></div>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
@@ -494,6 +494,10 @@ async function takeDown(ids) {
   }
   sw.onclick = () => setPv(!pv.classList.contains('on'));
   document.getElementById('pvClose').onclick = () => setPv(false);
+  document.getElementById('pvReload').onclick = () => { // 미리보기만 새로 띄움 (캐시 없이 최신 파일로)
+    if (!pv.classList.contains('on')) return;
+    box.innerHTML = ''; const f = document.createElement('iframe'); const u = new URL(src()); u.searchParams.set('t', Date.now());
+    f.src = u.href; f.title = '외벽 미리보기'; f.tabIndex = -1; box.append(f); toast('외벽 미리보기를 새로고침했어요'); };
   document.getElementById('pvSize').onclick = (e) => { const big = pv.classList.toggle('big'); e.currentTarget.textContent = big ? '작게' : '크게'; };
   let saved = '0'; try { saved = localStorage.getItem(PV_LS) || '0'; } catch (e) {}
   setPv(saved === '1', false);
