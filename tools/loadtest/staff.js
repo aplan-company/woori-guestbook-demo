@@ -1,5 +1,5 @@
 // 스태프 화면(실제 Chrome): 검수 콘솔 + 외벽 송출 화면을 모의 서버에 연결해 띄우고, 검수자를 자동으로 흉내
-// 사용: node staff.js <분> [결과파일]   환경변수: REVIEW_SEC(검수 1건 평균 초, 0이면 검수 OFF), MULTI(1~10|auto), HOLD(10|30|60|keep), REVIEWERS(콘솔 수)
+// 사용: node staff.js <분> [결과파일]   환경변수: REVIEW_SEC(검수 1건 평균 초, 0이면 검수 OFF), MULTI(1~10|auto), HOLD(5|10|30|60|keep), REVIEWERS(콘솔 수)
 const { chromium } = require(process.env.PLAYWRIGHT || 'playwright');
 const fs = require('fs'); const { execSync } = require('child_process');
 const MIN = +(process.argv[2] || 5), OUT = process.argv[3] || __dirname + '/out/staff-result.json';

@@ -18,70 +18,23 @@ const USE_SB = !API && !QS.has('local') && typeof SB_URL !== 'undefined' && SB_U
 const Relay = API ? gasRelay(API) : USE_SB ? supabaseRelay(SB_URL, SB_KEY, STAFF_KEY) : (LOCAL_OK ? localRelay() : null);
 const RELAY_KEY = API || (USE_SB ? SB_URL : 'local'); // 접수 기록이 어느 중간지점 것인지 구분
 
-// ===== 동시 송출 창 배치 후보 (검수 콘솔에서 고르고, 외벽이 그대로 사용) =====
-// 벽 한 면 1080×1920 전체(24,24 ~ 1056,1896 — 사진·영상이 뜨면 하단 문구·로고를 숨기고 끝까지 채움)를 겹침 없이 빈틈없이 채움. 각 칸 [x, y, w, h]
-const GB_LAYOUTS = (() => {
-  const X = 24, Y = 24, W = 1032, H = 1872, G = 20, hw = (W - G) / 2, hh = (H - G) / 2;
-  const r = (x, y, w, h) => [X + x, Y + y, w, h];
-  const rows = n => Array.from({ length: n }, (_, i) => r(0, i * (H + G) / n, W, (H - (n - 1) * G) / n));
-  return {
-    1: { full: { name: '한 칸', a: [r(0, 0, W, H)] } },
-    2: {
-      rows:    { name: '위 · 아래', a: rows(2) },
-      cols:    { name: '좌 · 우', a: [r(0, 0, hw, H), r(hw + G, 0, hw, H)] },
-      bigtop:  { name: '위가 크게', a: [r(0, 0, W, 1160), r(0, 1180, W, H - 1180)] },
-      bigleft: { name: '왼쪽이 크게', a: [r(0, 0, 620, H), r(640, 0, W - 640, H)] },
-    },
-    3: {
-      top1:    { name: '위 하나 + 아래 둘', a: [r(0, 0, W, hh), r(0, hh + G, hw, hh), r(hw + G, hh + G, hw, hh)] },
-      bottom1: { name: '위 둘 + 아래 하나', a: [r(0, 0, hw, hh), r(hw + G, 0, hw, hh), r(0, hh + G, W, hh)] },
-      left1:   { name: '왼쪽 크게 + 오른쪽 둘', a: [r(0, 0, hw, H), r(hw + G, 0, hw, hh), r(hw + G, hh + G, hw, hh)] },
-      stack:   { name: '가로 띠 3단', a: rows(3) },
-    },
-    4: {
-      grid:    { name: '2 × 2', a: [r(0, 0, hw, hh), r(hw + G, 0, hw, hh), r(0, hh + G, hw, hh), r(hw + G, hh + G, hw, hh)] },
-      top1:    { name: '위 하나 + 아래 셋', a: [r(0, 0, W, hh), ...[0, 1, 2].map(i => r(i * (W + G) / 3, hh + G, (W - 2 * G) / 3, hh))] },
-      brick:   { name: '벽돌 엇갈림', a: [r(0, 0, hw, 1035), r(0, 1055, hw, H - 1055), r(hw + G, 0, hw, H - 1055), r(hw + G, H - 1035, hw, 1035)] },
-      stack:   { name: '가로 띠 4단', a: rows(4) },
-    },
-  };
-})();
-// ===== 창 5~10개 + 모든 개수의 '크고 작은 칸 섞기' 배치: 영역을 반씩 잘라 나가며 칸을 만듦 (겹침·빈틈 없음) =====
-const GB_MAX = 10;
-function gbRng(seed) { let a = seed >>> 0; return () => { a = (a + 0x6D2B79F5) >>> 0; let t = a; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
-// style: even(고르게) · hero(크게 하나 + 나머지) · mosaic(크기 섞기, seed마다 다름)
-function gbGenLayout(n, style, seed) {
-  const X = 24, Y = 24, W = 1032, H = 1872, G = 20, MIN = n <= 4 ? 300 : n <= 7 ? 240 : 200;
-  for (let tryN = 0; tryN < 60; tryN++) {
-    const rng = gbRng((seed || 1) * 7919 + tryN * 104729 + n * 31), out = [];
-    const rec = (x, y, w, h, m, depth) => {
-      if (m === 1) { out.push([x, y, w, h]); return; }
-      let k, share;
-      if (style === 'hero' && depth === 0) { k = 1; share = m <= 3 ? .56 : m <= 6 ? .48 : .4; }
-      else if (style === 'even' || (style === 'hero' && depth > 0)) { k = Math.floor(m / 2); share = k / m; }
-      else { k = 1 + Math.floor(rng() * (m - 1)); share = Math.min(.78, Math.max(.22, (k / m) * (.7 + rng() * .6))); }
-      const r = w / h, stack = r < .8 ? true : r > 1.25 ? false : rng() < .5; // 길쭉한 쪽을 자름
-      if (stack) { const h1 = Math.round((h - G) * share); rec(x, y, w, h1, k, depth + 1); rec(x, y + h1 + G, w, h - h1 - G, m - k, depth + 1); }
-      else { const w1 = Math.round((w - G) * share); rec(x, y, w1, h, k, depth + 1); rec(x + w1 + G, y, w - w1 - G, h, m - k, depth + 1); }
-    };
-    rec(X, Y, W, H, n, 0);
-    const ok = out.every(([, , w, h]) => w >= MIN && h >= MIN && w / h < 3.2 && h / w < 3.2);
-    if (ok || tryN === 59) { if (style === 'hero') out.sort((a, b) => b[2] * b[3] - a[2] * a[3]); return out; } // 큰 칸이 1번(가장 먼저 뜬 메시지)
+const GB_MAX = 10; // 벽 한 면에 함께 띄우는 풍등 최대 개수 (가운데 큰 풍등 1 + 뒤쪽 작은 풍등 9)
+// ===== 좌·우 외벽 배정: 승인되는 순간 정해서 관객 폰에 「왼쪽/오른쪽 외벽」을 미리 안내 =====
+// 기다리는 풍등이 적은 벽으로, 같으면 직전과 반대 벽으로 번갈아. QR 안내가 나오는 왼쪽 벽은 되도록 비워 둠
+// items: 지금 승인 대기(approved)·송출 중(playing)인 목록 {side, status, updatedAt}
+function gbNextSide(items, cfg) {
+  const qr = gbQr(cfg); if (qr === 'on') return 'R'; // QR 안내를 켜 둔 동안에는 오른쪽 벽에만
+  const wait = { L: 0, R: 0 }, on = { L: 0, R: 0 }; let last = null;
+  for (const x of items) if (x.side === 'L' || x.side === 'R') {
+    (x.status === 'approved' ? wait : on)[x.side]++;
+    if (!last || (x.updatedAt || 0) >= (last.updatedAt || 0)) last = x;
   }
+  if (qr === 'auto' && !wait.L && !on.L && !wait.R) return 'R'; // 왼쪽 벽에 QR 안내가 떠 있고 오른쪽이 밀리지 않으면 QR을 그대로 둠
+  if (wait.L !== wait.R) return wait.L < wait.R ? 'L' : 'R';
+  return last && last.side === 'L' ? 'R' : 'L';
 }
-for (let n = 2; n <= GB_MAX; n++) {
-  const L = GB_LAYOUTS[n] = GB_LAYOUTS[n] || {};
-  if (n >= 4) L.hero = { name: '크게 하나 + 나머지', a: gbGenLayout(n, 'hero', 1) };
-  if (n >= 5) L.even = { name: '고르게', a: gbGenLayout(n, 'even', 1) };
-  L.mosaicA = { name: '크기 섞기 A', a: gbGenLayout(n, 'mosaic', 3) };
-  L.mosaicB = { name: '크기 섞기 B', a: gbGenLayout(n, 'mosaic', 11) };
-}
-// 레이아웃 셔플: 켜 두면 일정 시간마다 새 '크기 섞기' 배치로 바뀜. 시각 기준으로 정해서 외벽·미리보기가 같은 배치를 그림
-const GB_SHUFFLE_MS = 20000;
-function gbShuffleLayout(n, side) { const k = Math.floor(Date.now() / GB_SHUFFLE_MS); return gbGenLayout(n, 'mosaic', k * 13 + (side === 'R' ? 7 : 1)); }
-const GB_LAYOUT_DEFAULT = { 2: 'rows', 3: 'top1', 4: 'top1', 5: 'hero', 6: 'hero', 7: 'hero', 8: 'hero', 9: 'hero', 10: 'hero' };
-function gbLayoutSel(cfg) { let sel = {}; try { sel = JSON.parse((cfg && cfg.wall_layout) || '{}') || {}; } catch (e) {}
-  const out = {}; for (let n = 2; n <= GB_MAX; n++) out[n] = sel[n] && GB_LAYOUTS[n][sel[n]] ? sel[n] : GB_LAYOUT_DEFAULT[n]; return out; }
+// 왼쪽 외벽 QR 안내: auto(왼쪽 벽이 비면 표시) · on(계속 표시, 풍등은 오른쪽 벽에만) · off. 접수를 닫으면 어디에도 표시하지 않음
+function gbQr(cfg) { const c = cfg || {}; return c.intake === 'closed' ? 'off' : ['on', 'off'].includes(c.wall_qr) ? c.wall_qr : 'auto'; }
 
 function supabaseRelay(url, key, staffKey) {
   const sb = window.supabase.createClient(url, key, { auth: { persistSession: false } });
@@ -134,16 +87,16 @@ function supabaseRelay(url, key, staffKey) {
       return { ok: true };
     },
     async status(id) {
-      const { data, error } = await sb.from('guestbook').select('id,status,side,created_at').eq('id', id).maybeSingle();
+      const { data, error } = await sb.from('guestbook').select('id,status,side,created_at,updated_at').eq('id', id).maybeSingle();
       if (error) fail(error);
       if (!data) throw new Error('없음');
       let position = 0;
       if (data.status === 'approved') {
-        const c = await sb.from('guestbook').select('id', { count: 'exact', head: true })
-          .eq('status', 'approved').lt('created_at', data.created_at);
-        position = (c.count || 0) + 1;
+        let q = sb.from('guestbook').select('id', { count: 'exact', head: true }).eq('status', 'approved').lt('created_at', data.created_at);
+        if (data.side) q = q.eq('side', data.side); // 벽마다 따로 나오므로 같은 벽에서 앞에 있는 수만 셈
+        position = ((await q).count || 0) + 1;
       }
-      return { ok: true, status: data.status, position, side: data.side };
+      return { ok: true, status: data.status, position, side: data.side, updatedAt: Date.parse(data.updated_at) || 0 };
     },
     // 운영 설정 (capture_mode: both | photo)
     async getConfig() {
@@ -251,8 +204,8 @@ function localRelay() {
       const me = items.find(x => x.id === id);
       if (!me) throw new Error('없음');
       const position = me.status === 'approved'
-        ? items.filter(x => x.status === 'approved' && x.createdAt < me.createdAt).length + 1 : 0;
-      return { ok: true, status: me.status, position, side: me.side };
+        ? items.filter(x => x.status === 'approved' && x.createdAt < me.createdAt && (!me.side || x.side === me.side)).length + 1 : 0;
+      return { ok: true, status: me.status, position, side: me.side, updatedAt: me.updatedAt };
     },
     async getConfig() { try { return Object.assign({ ...DEFAULT_CONFIG }, JSON.parse(localStorage.getItem('woori-gb-config') || '{}')); } catch (e) { return { ...DEFAULT_CONFIG }; } },
     async setConfig(k, v) { const c = await this.getConfig(); c[k] = v; localStorage.setItem('woori-gb-config', JSON.stringify(c)); return { ok: true }; },
@@ -273,11 +226,12 @@ function gbAutoUpdate(ms = 60000) {
     } catch (e) {}
   }, ms);
 }
-const DEFAULT_CONFIG = { capture_mode: 'both', review_mode: 'on', wall_multi: '1', wall_layout: '{}', wall_hold: '10', wall_pin: '[]', wall_shuffle: 'off', wall_test: 'off' }; // review_mode: on(검수) | off(검수 없이 바로 송출)
-// 외벽에 머무는 시간 (검수 콘솔 「머무는 시간」): '10' · '30' · '60'초, 'keep' = 계속 (다음 사람이 기다릴 때만 가장 오래된 것부터 교대)
-const GB_HOLDS = { '10': '10초', '30': '30초', '60': '1분', keep: '계속' };
+const DEFAULT_CONFIG = { capture_mode: 'both', review_mode: 'on', intake: 'open', wall_multi: '10', wall_hold: '10', wall_pin: '[]', wall_qr: 'auto', wall_test: 'off' };
+// review_mode: on(검수) | off(검수 없이 바로 송출) · intake: open(접수 중) | closed(새 접수 마감, 이미 받은 풍등은 계속 송출)
+// 가운데에 크게 머무는 시간 (검수 콘솔 「머무는 시간」): '5'(대기가 많을 때) · '10' · '30' · '60'초, 'keep' = 다음 풍등이 올 때까지 계속
+const GB_HOLDS = { '5': '5초', '10': '10초', '30': '30초', '60': '1분', keep: '계속' };
 function gbHold(cfg) { const v = String((cfg && cfg.wall_hold) || '10'); return GB_HOLDS[v] ? v : '10'; }
-// 고정(📌)된 메시지 id 목록: 머무는 시간과 상관없이 스태프가 내릴 때까지 외벽에 남음
+// 고정(📌)된 풍등 id 목록: 작아져서 뒤로 간 뒤에도 스태프가 내릴 때까지 외벽에 남음
 function gbPins(cfg) { try { const a = JSON.parse((cfg && cfg.wall_pin) || '[]'); return Array.isArray(a) ? a.map(String) : []; } catch (e) { return []; } }
 function mimeExt(m) { return m.includes('mp4') ? 'mp4' : m.includes('webm') ? 'webm' : m.includes('png') ? 'png' : m.includes('webp') ? 'webp' : m.includes('jpeg') || m.includes('jpg') ? 'jpg' : 'bin'; }
 
@@ -311,13 +265,13 @@ async function gbStaffGate(force) {
     try { localStorage.removeItem(STAFF_KEY_LS); } catch (e) {} location.reload(); return;
   }
   const g = document.createElement('div'); g.id = 'gbKeyGate';
-  g.style.cssText = 'position:fixed;inset:0;z-index:99999;display:grid;place-items:center;background:rgba(10,26,51,.72);backdrop-filter:blur(6px);font-family:-apple-system,"Malgun Gothic",sans-serif';
-  g.innerHTML = `<form style="background:#fff;border-radius:20px;padding:32px 36px;width:min(420px,90vw);box-shadow:0 30px 80px rgba(0,0,0,.35);text-align:center">
-    <div style="font-size:22px;font-weight:800;color:#0a1a33;margin-bottom:8px">스태프 키 입력</div>
-    <div style="font-size:14px;color:#5a6b80;line-height:1.5;margin-bottom:18px">승인·반려·송출에 필요한 키예요.<br>한 번 입력하면 이 PC에 저장돼요.</div>
-    <input name="k" autocomplete="off" spellcheck="false" placeholder="스태프 키" style="width:100%;box-sizing:border-box;font-size:18px;padding:12px 14px;border:2px solid #cfe0f5;border-radius:12px;outline:none;text-align:center;letter-spacing:.05em">
-    <div data-msg style="min-height:20px;font-size:13px;color:#e5484d;margin:10px 0 6px"></div>
-    <button style="width:100%;font-size:17px;font-weight:700;color:#fff;border:0;border-radius:999px;padding:13px;background:linear-gradient(90deg,#5aaefb,#3b74f2);cursor:pointer">확인</button>
+  g.style.cssText = 'position:fixed;inset:0;z-index:99999;display:grid;place-items:center;background:rgba(8,5,3,.78);backdrop-filter:blur(6px);font-family:-apple-system,"Malgun Gothic",sans-serif';
+  g.innerHTML = `<form style="background:#1d140d;border:1px solid rgba(255,200,110,.3);border-radius:20px;padding:32px 36px;width:min(420px,90vw);box-shadow:0 30px 80px rgba(0,0,0,.35);text-align:center">
+    <div style="font-size:22px;font-weight:800;color:#ffd68a;margin-bottom:8px">스태프 키 입력</div>
+    <div style="font-size:14px;color:#d9c8a8;line-height:1.5;margin-bottom:18px">승인·반려·송출에 필요한 키예요.<br>한 번 입력하면 이 PC에 저장돼요.</div>
+    <input name="k" autocomplete="off" spellcheck="false" placeholder="스태프 키" style="width:100%;box-sizing:border-box;font-size:18px;padding:12px 14px;border:2px solid rgba(255,200,110,.4);background:#0e0906;color:#fff6e4;border-radius:12px;outline:none;text-align:center;letter-spacing:.05em">
+    <div data-msg style="min-height:20px;font-size:13px;color:#ff8a6a;margin:10px 0 6px"></div>
+    <button style="width:100%;font-size:17px;font-weight:700;color:#2b1704;border:0;border-radius:999px;padding:13px;background:linear-gradient(#ffd27a,#f6a93b);cursor:pointer">확인</button>
   </form>`;
   document.body.appendChild(g);
   const f = g.querySelector('form'), inp = f.k, msg = g.querySelector('[data-msg]');
@@ -327,9 +281,9 @@ async function gbStaffGate(force) {
   f.addEventListener('submit', async e => {
     e.preventDefault();
     const k = inp.value.trim(); if (!k) return;
-    msg.style.color = '#5a6b80'; msg.textContent = '확인 중…';
-    let ok = false; try { ok = await gbCheckStaffKey(k); } catch (err) { msg.style.color = '#e5484d'; msg.textContent = '서버에 연결할 수 없어요: ' + err.message; return; }
-    if (!ok) { msg.style.color = '#e5484d'; msg.textContent = '키가 맞지 않아요.'; inp.select(); return; }
+    msg.style.color = '#d9c8a8'; msg.textContent = '확인 중…';
+    let ok = false; try { ok = await gbCheckStaffKey(k); } catch (err) { msg.style.color = '#ff8a6a'; msg.textContent = '서버에 연결할 수 없어요: ' + err.message; return; }
+    if (!ok) { msg.style.color = '#ff8a6a'; msg.textContent = '키가 맞지 않아요.'; inp.select(); return; }
     try { localStorage.setItem(STAFF_KEY_LS, k); } catch (err) {}
     const u = new URL(location.href); u.searchParams.delete('key'); location.replace(u); // 저장한 키로 다시 열기
   });

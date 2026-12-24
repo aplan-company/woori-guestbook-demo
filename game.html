@@ -2,216 +2,57 @@
 <html lang="ko">
 <head>
 <meta charset="UTF-8">
-<title>송출 · 우리 새해 방명록 · 2027 새해, 우리는 해</title>
+<title>외벽 송출 · 우리 새해 풍등제 · 2027 새해, 우리는 해</title>
 <style>
   @font-face { font-family:"Wooridaum"; font-weight:700; src:url(assets/fonts/WooridaumB.woff2) format("woff2"); font-display:block; }
   @font-face { font-family:"Wooridaum"; font-weight:400; src:url(assets/fonts/WooridaumR.woff2) format("woff2"); font-display:block; }
   @font-face { font-family:"NanumPen"; src:url(assets/fonts/NanumPenScript.woff2) format("woff2"); font-display:block; }
-  :root { --blue:#1673ff; --sky:#39b8ff; --cyan:#19c3ff; --ink:#0a1a33; --muted:#5a6b80; --line:#dbe7f5;
-    --spring:cubic-bezier(.68,-0.18,.22,1.18); --mono:ui-monospace,"SF Mono",Menlo,Consolas,monospace; }
-  html,body { margin:0; height:100%; background:#000; overflow:hidden; cursor:none; font-family:"Wooridaum","Malgun Gothic",sans-serif; }
-  #stage { position:absolute; left:0; top:0; transform-origin:0 0; display:flex; }
-  #fx { position:absolute; left:0; top:0; pointer-events:none; z-index:5; }
-  .panel { position:relative; overflow:hidden; color:var(--ink); }
-  .inner { position:absolute; left:0; top:0; width:1080px; height:1920px; transform-origin:0 0; }
-  .bg { position:absolute; inset:0; background:linear-gradient(180deg,#ffffff 0%,#f3f9ff 55%,#e2efff 100%); }
-
-  /* 헤더 */
-  .pill { position:absolute; left:64px; top:72px; padding:14px 30px 16px; border-radius:999px; border:3px solid var(--ink); font-size:38px; font-weight:700; z-index:3; transition:color .6s, border-color .6s; }
-  .tag { position:absolute; right:64px; top:90px; font:600 26px/1 var(--mono); letter-spacing:.18em; color:var(--blue); z-index:3; }
-  .panel[data-form="semi"]:not(.live) .pill, .panel.live:not(.out) .pill { color:#fff; border-color:#fff; }
-  .panel.live:not(.out) .tag { color:#fff; }
-  .panel.live .msg { top:1330px; }
-  .panel.live .msg .w { color:#fff; text-shadow:0 0 6px rgba(255,255,255,.6), 0 0 30px rgba(57,184,255,.9), 0 6px 24px rgba(0,0,0,.45); }
-  .panel.live:not(.out) .slogan { color:#fff; }
-  .ci.w { display:none; } .panel.live:not(.out) .ci.w { display:block; } .panel.live:not(.out) .ci.b { display:none; }
-  .lights, .horizon, .count { transition:opacity .6s; }
-  .panel.live .lights, .panel.live .horizon, .panel.live .count { opacity:0; }
-  .panel.out .lights, .panel.out .horizon, .panel.out .count { opacity:1; transition-delay:.2s; }
-  .brand { z-index:3; }
-  .panel[data-form="semi"]:not(.live) .tag { color:#fff; }
-
-  /* 장면을 이끄는 도형 */
-  .shape { position:absolute; z-index:1; left:300px; top:160px; width:480px; height:480px; border-radius:240px;
-    transition: left 1.4s var(--spring), top 1.4s var(--spring), width 1.4s var(--spring), height 1.4s var(--spring), border-radius 1.4s var(--spring), transform 1.4s var(--spring), box-shadow 1s, opacity .5s; }
-  .shape::before, .shape::after { content:""; position:absolute; inset:0; border-radius:inherit; transition:opacity .9s; }
-  .shape::before { background:#1673ff; }
-  /* 광택(하이라이트·외곽 글로우) 없이, 도형 안에서 빛의 색면이 천천히 흐르는 이머시브 표면 */
-  .shape::after { opacity:0; background-color:#1673ff;
-    background-image:
-      radial-gradient(42% 38% at 50% 50%, rgba(95,208,255,.85) 0%, rgba(95,208,255,0) 100%),
-      radial-gradient(46% 42% at 50% 50%, rgba(11,52,150,.9) 0%, rgba(11,52,150,0) 100%),
-      radial-gradient(36% 34% at 50% 50%, rgba(57,184,255,.7) 0%, rgba(57,184,255,0) 100%);
-    background-size: 160% 160%, 170% 170%, 150% 150%; background-repeat:no-repeat;
-    background-position: 0% 0%, 100% 100%, 100% 0%;
-    animation: drift 14s ease-in-out infinite alternate; }
-  .panel.soft .shape::before { opacity:0; }
-  .panel.soft .shape::after { opacity:1; }
-  /* 작은 도형(원·사각·캡슐·알약)은 단색, 큰 도형(반원·전면·액자·송출 프레임)만 흐르는 그라데이션 */
-  .panel.soft:not(.live)[data-form="circle"] .shape::before, .panel.soft:not(.live)[data-form="square"] .shape::before,
-  .panel.soft:not(.live)[data-form="capsule"] .shape::before, .panel.soft:not(.live)[data-form="pill"] .shape::before { opacity:1; }
-  .panel.soft:not(.live)[data-form="circle"] .shape::after, .panel.soft:not(.live)[data-form="square"] .shape::after,
-  .panel.soft:not(.live)[data-form="capsule"] .shape::after, .panel.soft:not(.live)[data-form="pill"] .shape::after { opacity:0; }
-  @keyframes drift {
-    0%   { background-position: 0% 0%,   100% 100%, 100% 0%; }
-    33%  { background-position: 90% 30%, 10% 80%,  20% 100%; }
-    66%  { background-position: 40% 100%, 70% 0%,  0% 40%; }
-    100% { background-position: 100% 70%, 0% 30%,  70% 90%; } }
-  .panel[data-form="semi"] .shape { left:0; top:0; width:1080px; height:600px; border-radius:0 0 540px 540px / 0 0 600px 600px; transform:none; }
-  .panel[data-form="square"] .shape { left:330px; top:200px; width:420px; height:420px; border-radius:96px; transform:rotate(-10deg); }
-  .panel[data-form="capsule"] .shape { left:120px; top:320px; width:840px; height:260px; border-radius:130px; transform:none; }
-  .panel[data-form="circle"] .shape { left:300px; top:170px; width:480px; height:480px; border-radius:240px; transform:none; }
-  .panel[data-form="full"] .shape { left:0; top:0; width:1080px; height:1920px; border-radius:0; transform:none; }
-  .panel[data-form="frame"] .shape { left:120px; top:200px; width:840px; height:1320px; border-radius:84px; transform:none; }
-  .panel[data-form="pill"] .shape { left:330px; top:170px; width:420px; height:220px; border-radius:110px; transform:rotate(-6deg); }
-  .panel[data-form="capsule"]:has(.sc-how.on) .shape { top:150px; height:230px; }
-  .dot2 { position:absolute; z-index:2; width:90px; height:90px; border-radius:45px; background:#19c3ff; left:840px; top:560px;
-    transition: left 1.4s var(--spring), top 1.4s var(--spring), border-radius 1.4s var(--spring), transform 1.4s var(--spring), opacity .5s; }
-  .panel[data-form="square"] .dot2 { left:740px; top:560px; }
-  .panel[data-form="capsule"] .dot2 { left:900px; top:270px; border-radius:16px; transform:rotate(45deg); width:70px; height:70px; }
-  .panel[data-form="circle"] .dot2 { left:780px; top:140px; }
-  .panel[data-form="full"] .dot2 { left:900px; top:330px; width:110px; height:110px; border-radius:55px; }
-  .panel[data-form="frame"] .dot2 { left:900px; top:160px; }
-  .panel[data-form="pill"] .dot2 { left:730px; top:130px; border-radius:20px; transform:rotate(45deg); width:70px; height:70px; }
-  /* 송출: 도형이 영상 액자가 됨 */
-  .panel.live .shape { left:22px; top:22px; width:1036px; height:1876px; border-radius:84px; transform:none; }
-  .panel.live .dot2 { left:968px; top:-12px; width:80px; height:80px; border-radius:40px; transform:none; }
-  .panel.out .shape { left:480px; top:900px; width:120px; height:120px; border-radius:60px; transform:none; transition-duration:.9s; transition-timing-function:cubic-bezier(.6,0,.3,1); }
-  .panel.out .dot2 { opacity:0; }
-  .frame { position:absolute; z-index:2; left:38px; top:38px; width:1004px; height:1844px; border-radius:68px; overflow:hidden; opacity:0; transition:opacity .8s; background:#0a1a33; }
-  .frame::before { content:""; position:absolute; z-index:1; left:0; right:0; bottom:0; height:46%; pointer-events:none;
-    background:linear-gradient(180deg, rgba(6,20,48,0) 0%, rgba(6,20,48,.45) 40%, rgba(6,20,48,.9) 64%, #061430 76%, #061430 100%); }
-  .frame::after { z-index:1; }
-  .panel.live .frame { opacity:1; transition-delay:.7s; }
-  .panel.out .frame { opacity:0; transition-delay:0s; transition-duration:.4s; }
-  .frame video, .frame img { position:absolute; inset:0; width:100%; height:100%; object-fit:cover; transform:scaleX(-1); }
-  .frame img { display:none; }
-  .panel.isPhoto .frame img { display:block; animation: kb 11s ease-out forwards; } .panel.isPhoto .frame video { display:none; }
-  @keyframes kb { from { transform:scaleX(-1) scale(1); } to { transform:scaleX(-1) scale(1.08); } }
-  @keyframes kbR { from { transform:scale(1); } to { transform:scale(1.08); } }
-  /* 후면 카메라로 찍은 건 좌우 반전 없이 */
-  .panel.rear .frame video, .mc.rear video { transform:none; }
-  .panel.rear.isPhoto .frame img, .mc.rear.photo img { animation-name:kbR; }
-  .frame::after { content:""; position:absolute; inset:-30%; pointer-events:none; opacity:0;
-    background:linear-gradient(115deg, transparent 42%, rgba(255,255,255,.6) 50%, transparent 58%); transform:translateX(-70%); }
-  .panel.live .frame::after { animation: sweep 1.3s 1.1s ease-out 1; }
-  @keyframes sweep { 0% { opacity:1; transform:translateX(-70%); } 100% { opacity:1; transform:translateX(70%); } }
-
-  /* 대기 화면: 준비된 장면(참여 · 시계 · 방법 · 다음 주인공)이 차례로 전환 — 좌우 벽은 한 장면씩 엇갈림 */
-  .idle { position:absolute; z-index:2; inset:0; transition:opacity .6s, transform .8s var(--spring); }
-  .panel.live .idle { opacity:0; transform:translateY(40px); }
-  .scene { position:absolute; left:0; right:0; top:730px; display:flex; flex-direction:column; align-items:center; text-align:center;
-    opacity:0; transform:translateY(50px); transition:opacity .5s, transform .9s var(--spring); }
-  .scene.on { opacity:1; transform:none; transition-delay:.45s; }
-  .scene .ch { opacity:0; }
-  .scene.on.in .ch { animation: chIn .7s cubic-bezier(.2,.8,.2,1) forwards; animation-delay:calc(var(--i) * 28ms + 550ms); }
-  .t1 b { color:var(--blue); }
-  .sub { font-size:40px; color:var(--muted); margin:-12px 0 40px; }
-  .sub b { color:var(--ink); }
-  /* ② 시계 — 벽 전체가 파랑으로 채워짐 */
-  .sc-clock { top:430px; color:#fff; }
-  .sc-clock .label, .sc-frame .label { color:#bfe6ff; }
-  .clk { font-size:300px; font-weight:700; line-height:1; letter-spacing:-.03em; margin:34px 0 0; font-variant-numeric:tabular-nums; }
-  .clk i { font-style:normal; animation: blink 1s steps(2) infinite; }
-  @keyframes blink { 50% { opacity:.25; } }
-  .clk small { display:block; font-size:44px; font-weight:400; letter-spacing:.1em; opacity:.75; margin-top:18px; font-family:var(--mono); }
-  .rule { width:160px; height:4px; border-radius:2px; background:rgba(255,255,255,.5); margin:70px 0 60px; }
-  .left1 { font-size:64px; font-weight:700; opacity:.9; }
-  .left2 { font-size:150px; font-weight:700; line-height:1.05; margin-top:18px; letter-spacing:-.02em; font-variant-numeric:tabular-nums; text-shadow:0 0 60px rgba(143,230,255,.6); }
+  :root { --cream:#fff6e4; --soft:#e9d6b2; --gold:#ffc65c; --line:rgba(255,200,110,.45); --ease:cubic-bezier(.22,.8,.24,1); }
+  html,body { margin:0; height:100%; background:#000; overflow:hidden; cursor:none; font-family:"Wooridaum","Malgun Gothic",sans-serif; color:var(--cream); }
+  #stage { position:absolute; left:0; top:0; transform-origin:0 0; }
+  #gl { position:absolute; left:0; top:0; width:100%; height:100%; }
+  /* 밤하늘: 위는 은하수, 풍등이 떠 있는 동안에는 어두워지고 금빛 연기가 흐름 */
+  .bg { position:absolute; top:0; overflow:hidden; background:#07060a; }
+  .bg::before { content:""; position:absolute; left:-8%; right:-8%; top:-2%; height:150%; background:url(assets/lantern/sky.webp) 50% 0/100% 100% no-repeat; opacity:.95; transition:opacity 2.5s; animation:drift 60s ease-in-out infinite alternate; }
+  .bg.busy::before { opacity:.4; }
+  @keyframes drift { from { transform:translate3d(-2%,0,0); } to { transform:translate3d(2%,-5%,0); } }
+  .panel { position:absolute; top:0; overflow:hidden; }
+  .scene { position:absolute; inset:0; opacity:0; visibility:hidden; transition:opacity 1.1s, visibility 0s 1.1s; }
+  .scene > * { transform:translateY(34px); opacity:0; transition:transform 1.3s var(--ease), opacity 1.1s; }
+  .scene.on { opacity:1; visibility:visible; transition:opacity 1.2s .5s; }
+  .scene.on > * { transform:none; opacity:1; transition-delay:calc(.6s + var(--n,0) * .16s); }
+  .pill { display:inline-block; box-sizing:border-box; padding:17px 30px 19px; border-radius:26px; border:2px solid var(--line); background:rgba(60,36,10,.55); color:#ffe2a8; font-size:32px; line-height:1; }
+  em { font-style:normal; color:var(--gold); }
+  /* 참여 안내 (QR) */
+  .sc-qr { left:90px; }
+  .sc-qr .pill { position:absolute; left:0; top:470px; }
+  .sc-qr h1 { position:absolute; left:0; top:568px; margin:0; font-size:106px; line-height:1.13; letter-spacing:-.02em; }
+  .sc-qr p { position:absolute; left:0; top:976px; margin:0; font-size:39px; line-height:1.55; color:var(--soft); font-weight:400; }
+  .qr { position:absolute; left:0; top:1190px; width:460px; height:460px; box-sizing:border-box; padding:38px; border-radius:30px; background:#fff3dc; box-shadow:0 0 90px rgba(255,160,60,.35); }
+  .qr svg { display:block; width:100%; height:100%; } .qr svg path { fill:#170d05; }
+  .steps { position:absolute; left:508px; top:1300px; font-size:40px; line-height:1.72; color:#ffe2a8; }
+  .steps b { display:inline-grid; place-items:center; width:46px; height:46px; margin-right:14px; border-radius:50%; border:2px solid var(--gold); font-size:27px; line-height:1; color:var(--gold); vertical-align:4px; }
+  /* 제목 · 시계 */
+  .sc-title, .sc-clock { text-align:center; }
+  .sc-title .pill { margin-top:500px; }
+  .sc-title h1 { margin:44px 0 0; font-size:150px; line-height:1.18; letter-spacing:-.02em; text-shadow:0 0 70px rgba(255,160,60,.35); }
+  .sc-title p { margin:44px 0 0; font-size:42px; line-height:1.55; color:var(--soft); font-weight:400; }
+  .sc-clock .label { margin-top:500px; font-size:36px; color:#ffe2a8; font-weight:400; }
+  .clk { margin-top:26px; font-size:250px; font-weight:700; line-height:1; letter-spacing:-.03em; font-variant-numeric:tabular-nums; }
+  .clk i { font-style:normal; animation:blink 1s steps(2) infinite; } @keyframes blink { 50% { opacity:.25; } }
+  .date { margin-top:22px; font-size:36px; color:var(--soft); font-weight:400; }
+  .rule { width:120px; height:2px; margin:64px auto 54px; background:var(--gold); opacity:.6 !important; }
+  .left1 { font-size:52px; }
+  .left2 { margin-top:14px; font-size:136px; font-weight:700; line-height:1.1; color:var(--gold); letter-spacing:-.02em; font-variant-numeric:tabular-nums; text-shadow:0 0 60px rgba(255,160,60,.45); }
   .left2 small { font-size:.5em; margin:0 .18em 0 .04em; }
-  .left3 { font-size:38px; margin-top:44px; opacity:.8; }
-  /* ③ 방법 */
-  .sc-how { top:470px; }
-  .rows { display:flex; flex-direction:column; gap:30px; margin:6px 0 0; text-align:left; }
-  .row { display:flex; align-items:center; gap:34px; width:880px; padding:30px 40px; box-sizing:border-box; border-radius:48px; background:#fff; box-shadow:0 0 0 2px var(--line), 0 20px 50px rgba(22,115,255,.12); }
-  .row .n { flex:none; width:110px; height:110px; border-radius:55px; background:var(--blue); color:#fff; font:700 60px/110px var(--mono); text-align:center; }
-  .row:nth-child(2) .n { background:var(--sky); border-radius:30px; } .row:nth-child(3) .n { background:#0b3fb0; }
-  .row b { display:block; font-size:58px; letter-spacing:-.02em; } .row span { display:block; font-size:34px; color:var(--muted); margin-top:8px; }
-  .howq { display:flex; align-items:center; gap:30px; margin-top:44px; font-size:36px; color:var(--muted); }
-  .howq .qr { width:220px; height:220px; padding:18px; border-radius:36px; }
-  .scene .row { opacity:0; transform:translateX(-60px); }
-  .scene.on.in .row { animation: rowIn .8s var(--spring) forwards; animation-delay:calc(.6s + var(--r) * .18s); }
-  @keyframes rowIn { to { opacity:1; transform:none; } }
-  /* ④ 다음 주인공 — 비어 있는 세로 액자 */
-  .sc-frame { top:300px; color:#fff; }
-  .ghost { position:relative; width:560px; height:560px; margin:70px 0 40px; }
-  .ghost::before { content:""; position:absolute; left:170px; top:0; width:220px; height:220px; border-radius:50%; background:rgba(255,255,255,.2); }
-  .ghost::after { content:""; position:absolute; left:40px; top:250px; width:480px; height:300px; border-radius:240px 240px 60px 60px; background:rgba(255,255,255,.2); }
-  .ghost em { position:absolute; inset:-40px; border-radius:60px; border:4px dashed rgba(255,255,255,.55); animation: dash 1.6s linear infinite; }
-  @keyframes dash { 50% { border-color:rgba(255,255,255,.2); } }
-  .sc-frame .t1 { color:#fff; margin:0 0 24px; }
-  .eta { font-size:44px; padding:18px 40px; border-radius:999px; background:rgba(255,255,255,.18); }
-  .eta b { color:#fff; font-size:1.2em; }
-  /* 시계·주인공 장면에서는 하단 브랜드도 흰색 */
-  .panel[data-form="full"]:not(.live) .tag, .panel[data-form="frame"]:not(.live) .tag { color:#fff; }
-  .panel[data-form="full"]:not(.live) .slogan { color:#fff; }
-  .panel[data-form="full"]:not(.live) .ci.w { display:block; } .panel[data-form="full"]:not(.live) .ci.b { display:none; }
-  .panel[data-form="full"]:not(.live) .sep { background:#fff; opacity:.5; }
-  .panel[data-form="full"]:not(.live) .count { color:rgba(255,255,255,.7); } .panel[data-form="full"]:not(.live) .count b { color:#fff; }
-  .panel[data-form="full"]:not(.live) .lights i { background:#fff; }
-  .label { font:600 26px/1 var(--mono); letter-spacing:.2em; color:var(--blue); }
-  .t1 { font-size:86px; font-weight:700; line-height:1.22; margin:26px 0 44px; letter-spacing:-.02em; }
-  .ch { display:inline-block; opacity:0; transform:translateY(.55em) rotate(7deg); }
-  .in .ch { animation: chIn .7s cubic-bezier(.2,.8,.2,1) forwards; animation-delay:calc(var(--i) * 30ms + 150ms); }
-  @keyframes chIn { to { opacity:1; transform:none; } }
-  .qr { width:400px; height:400px; padding:30px; box-sizing:border-box; background:#fff; border-radius:56px; box-shadow:0 0 0 2px var(--line), 0 30px 80px rgba(22,115,255,.18); }
-  .qr svg { width:100%; height:100%; display:block; }
-  .steps { display:flex; gap:16px; margin-top:42px; }
-  .steps span { font-size:30px; padding:14px 26px; border-radius:999px; background:#fff; box-shadow:0 0 0 2px var(--line); }
-  .steps b { color:var(--blue); margin-right:10px; font-family:var(--mono); }
-
-  /* 손글씨 한마디: 글자마다 따로 움직임 */
-  .msg { position:absolute; z-index:3; left:40px; width:1000px; top:1330px; height:300px; display:flex; align-items:center; justify-content:center; pointer-events:none; }
-  .msg .w { font-family:"NanumPen",cursive; color:#0b3fb0; line-height:1; text-align:center; word-break:keep-all; max-width:960px;
-    text-shadow: 0 4px 0 #fff, 0 0 30px rgba(255,255,255,.95), 0 10px 40px rgba(22,115,255,.35); }
-  .msg .c { display:inline-block; opacity:0; transform:translateY(60%) scale(.4) rotate(var(--rot)); }
-  .panel.live .msg .c { animation: cPop .6s cubic-bezier(.2,.9,.3,1.3) forwards, cFloat 2.6s ease-in-out infinite;
-    animation-delay: calc(1.1s + var(--i) * 70ms), calc(1.7s + var(--i) * 70ms); }
-  @keyframes cPop { to { opacity:1; transform:none; } }
-  @keyframes cFloat { 0%,100% { opacity:1; transform:translateY(0) rotate(0); } 50% { opacity:1; transform:translateY(-10px) rotate(var(--rot)); } }
-  .panel.out .msg { opacity:0; transition:opacity .4s; }
-  .star { display:inline-block; width:.55em; height:.55em; margin-left:.15em; vertical-align:.1em; background:#19c3ff;
-    clip-path: polygon(50% 0, 61% 39%, 100% 50%, 61% 61%, 50% 100%, 39% 61%, 0 50%, 39% 39%); }
-
-  /* 모인 빛 — 수평선(여명)이 밤새 밝아짐 */
-  .horizon { position:absolute; z-index:2; left:60px; right:60px; top:1640px; height:4px; border-radius:4px;
-    background:linear-gradient(90deg, rgba(57,184,255,0), var(--sky) 15%, #fff 50%, var(--sky) 85%, rgba(57,184,255,0));
-    box-shadow:0 0 calc(10px + var(--glow) * 60px) rgba(57,184,255, calc(.4 + var(--glow) * .5)); }
-  .lights { position:absolute; z-index:2; left:60px; right:60px; top:1560px; height:80px; }
-  .lights i { position:absolute; bottom:0; width:16px; height:16px; margin-left:-8px; border-radius:50%; background:var(--blue); box-shadow:0 0 14px rgba(22,115,255,.6); animation: lIn .8s var(--spring); }
-  .lights i:nth-child(3n) { background:var(--cyan); } .lights i:nth-child(4n) { background:#8fe6ff; }
-  @keyframes lIn { from { transform:translateY(-200px) scale(2.4); opacity:0; } }
-  .count { position:absolute; z-index:2; right:64px; top:1670px; font:600 24px/1 var(--mono); letter-spacing:.16em; color:var(--muted); }
-  .count b { color:var(--blue); }
-
-  /* 하단 브랜드: 「우리는 해」 + 우리금융그룹 CI */
-  .brand { position:absolute; z-index:2; left:0; right:0; top:1720px; display:flex; flex-direction:column; align-items:center; }
-  .slogan { display:flex; align-items:center; font-size:60px; font-weight:700; letter-spacing:-.01em; }
-  .cobrand { display:flex; align-items:center; gap:30px; margin-top:20px; }
-  .ci { height:46px; } .ci.sac { height:50px; }
-  .sep { width:2px; height:46px; background:var(--ink); opacity:.22; }
-  .panel.live:not(.out) .sep { background:#fff; opacity:.5; }
-  /* ===== 동시 송출: 한 벽에 여러 창이 떠다니며 앞뒤 레이어가 계속 바뀜 ===== */
-  .cards { position:absolute; inset:0; z-index:4; pointer-events:none; }
-  /* 테스트 칸 층: 실제 메시지 위를 덮어 가림 (끄면 걷힘) */
-  .tlayer { position:absolute; inset:0; z-index:9; display:none; pointer-events:none; background:linear-gradient(160deg, #2a8bff, #0f4fd6); }
-  .panel.testing .tlayer { display:block; visibility:visible; }
-  .panel.testing > :not(.tlayer) { visibility:hidden; }
-  /* 사진·영상이 떠 있는 벽에서는 하단 문구·로고를 숨김 (빈 벽 대기 화면에서만 보임) */
-  .brand { transition:opacity .5s; }
-  .panel.live:not(.out) .brand, .panel.multi .brand { opacity:0; }
-  .mc { position:absolute; left:0; top:0; border-radius:44px; overflow:hidden; background:#0a1a33;
-    box-shadow:0 24px 60px rgba(3,14,44,.35); will-change:transform, filter, opacity; transform-origin:50% 50%; opacity:0; }
-  .mc video, .mc img { object-position:50% 38%; }
-  .mc video, .mc img { position:absolute; inset:0; width:100%; height:100%; object-fit:cover; transform:scaleX(-1); }
-  .mc img { display:none; } .mc.photo img { display:block; animation: kb 11s ease-out forwards; } .mc.photo video { display:none; }
-  .mc .shade { position:absolute; left:0; right:0; bottom:0; height:46%; background:linear-gradient(rgba(6,20,48,0), rgba(6,20,48,.82) 72%); }
-  .mc .mm { position:absolute; left:40px; right:40px; bottom:56px; font-family:"NanumPen",cursive; color:#fff; line-height:1; text-align:center; word-break:keep-all;
-    text-shadow:0 0 6px rgba(255,255,255,.6), 0 0 30px rgba(57,184,255,.9), 0 6px 24px rgba(0,0,0,.45); opacity:0; transform:translateY(30px); transition:opacity .8s .9s, transform .9s .9s var(--spring); }
-  .mc.shown .mm { opacity:1; transform:none; }
-  .panel.multi .idle { opacity:0; transform:translateY(40px); pointer-events:none; }
-  .panel.multi .dot2 { opacity:0; }
-  #hud { position:fixed; left:10px; bottom:8px; color:#7fa; font:12px/1.4 monospace; background:#000a; padding:6px 10px; display:none; white-space:pre; z-index:9; }
+  .left3 { margin-top:34px; font-size:38px; color:var(--soft); font-weight:400; }
+  /* 하단: 슬로건 + 로고 (왼쪽 외벽 예술의전당 · 오른쪽 외벽 우리금융그룹) */
+  .foot { position:absolute; left:0; right:0; bottom:0; height:420px; background:linear-gradient(rgba(7,6,10,0), rgba(7,6,10,.82) 62%, rgba(7,6,10,.9)); text-align:center; }
+  .slogan { position:absolute; left:0; right:0; top:214px; font-size:62px; font-weight:700; line-height:1.1; transition:opacity .9s; }
+  .foot img { position:absolute; left:50%; bottom:58px; height:50px; transform:translateX(-50%); }
+  .foot img.sac { height:56px; bottom:55px; }
+  .panel.qrOn .slogan { opacity:0; }
+  #hud { position:fixed; left:10px; bottom:8px; color:#ffd88a; font:12px/1.4 monospace; background:#000a; padding:6px 10px; display:none; white-space:pre; z-index:9; }
 </style>
 </head>
 <body>
@@ -244,70 +85,23 @@ const USE_SB = !API && !QS.has('local') && typeof SB_URL !== 'undefined' && SB_U
 const Relay = API ? gasRelay(API) : USE_SB ? supabaseRelay(SB_URL, SB_KEY, STAFF_KEY) : (LOCAL_OK ? localRelay() : null);
 const RELAY_KEY = API || (USE_SB ? SB_URL : 'local'); // 접수 기록이 어느 중간지점 것인지 구분
 
-// ===== 동시 송출 창 배치 후보 (검수 콘솔에서 고르고, 외벽이 그대로 사용) =====
-// 벽 한 면 1080×1920 전체(24,24 ~ 1056,1896 — 사진·영상이 뜨면 하단 문구·로고를 숨기고 끝까지 채움)를 겹침 없이 빈틈없이 채움. 각 칸 [x, y, w, h]
-const GB_LAYOUTS = (() => {
-  const X = 24, Y = 24, W = 1032, H = 1872, G = 20, hw = (W - G) / 2, hh = (H - G) / 2;
-  const r = (x, y, w, h) => [X + x, Y + y, w, h];
-  const rows = n => Array.from({ length: n }, (_, i) => r(0, i * (H + G) / n, W, (H - (n - 1) * G) / n));
-  return {
-    1: { full: { name: '한 칸', a: [r(0, 0, W, H)] } },
-    2: {
-      rows:    { name: '위 · 아래', a: rows(2) },
-      cols:    { name: '좌 · 우', a: [r(0, 0, hw, H), r(hw + G, 0, hw, H)] },
-      bigtop:  { name: '위가 크게', a: [r(0, 0, W, 1160), r(0, 1180, W, H - 1180)] },
-      bigleft: { name: '왼쪽이 크게', a: [r(0, 0, 620, H), r(640, 0, W - 640, H)] },
-    },
-    3: {
-      top1:    { name: '위 하나 + 아래 둘', a: [r(0, 0, W, hh), r(0, hh + G, hw, hh), r(hw + G, hh + G, hw, hh)] },
-      bottom1: { name: '위 둘 + 아래 하나', a: [r(0, 0, hw, hh), r(hw + G, 0, hw, hh), r(0, hh + G, W, hh)] },
-      left1:   { name: '왼쪽 크게 + 오른쪽 둘', a: [r(0, 0, hw, H), r(hw + G, 0, hw, hh), r(hw + G, hh + G, hw, hh)] },
-      stack:   { name: '가로 띠 3단', a: rows(3) },
-    },
-    4: {
-      grid:    { name: '2 × 2', a: [r(0, 0, hw, hh), r(hw + G, 0, hw, hh), r(0, hh + G, hw, hh), r(hw + G, hh + G, hw, hh)] },
-      top1:    { name: '위 하나 + 아래 셋', a: [r(0, 0, W, hh), ...[0, 1, 2].map(i => r(i * (W + G) / 3, hh + G, (W - 2 * G) / 3, hh))] },
-      brick:   { name: '벽돌 엇갈림', a: [r(0, 0, hw, 1035), r(0, 1055, hw, H - 1055), r(hw + G, 0, hw, H - 1055), r(hw + G, H - 1035, hw, 1035)] },
-      stack:   { name: '가로 띠 4단', a: rows(4) },
-    },
-  };
-})();
-// ===== 창 5~10개 + 모든 개수의 '크고 작은 칸 섞기' 배치: 영역을 반씩 잘라 나가며 칸을 만듦 (겹침·빈틈 없음) =====
-const GB_MAX = 10;
-function gbRng(seed) { let a = seed >>> 0; return () => { a = (a + 0x6D2B79F5) >>> 0; let t = a; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
-// style: even(고르게) · hero(크게 하나 + 나머지) · mosaic(크기 섞기, seed마다 다름)
-function gbGenLayout(n, style, seed) {
-  const X = 24, Y = 24, W = 1032, H = 1872, G = 20, MIN = n <= 4 ? 300 : n <= 7 ? 240 : 200;
-  for (let tryN = 0; tryN < 60; tryN++) {
-    const rng = gbRng((seed || 1) * 7919 + tryN * 104729 + n * 31), out = [];
-    const rec = (x, y, w, h, m, depth) => {
-      if (m === 1) { out.push([x, y, w, h]); return; }
-      let k, share;
-      if (style === 'hero' && depth === 0) { k = 1; share = m <= 3 ? .56 : m <= 6 ? .48 : .4; }
-      else if (style === 'even' || (style === 'hero' && depth > 0)) { k = Math.floor(m / 2); share = k / m; }
-      else { k = 1 + Math.floor(rng() * (m - 1)); share = Math.min(.78, Math.max(.22, (k / m) * (.7 + rng() * .6))); }
-      const r = w / h, stack = r < .8 ? true : r > 1.25 ? false : rng() < .5; // 길쭉한 쪽을 자름
-      if (stack) { const h1 = Math.round((h - G) * share); rec(x, y, w, h1, k, depth + 1); rec(x, y + h1 + G, w, h - h1 - G, m - k, depth + 1); }
-      else { const w1 = Math.round((w - G) * share); rec(x, y, w1, h, k, depth + 1); rec(x + w1 + G, y, w - w1 - G, h, m - k, depth + 1); }
-    };
-    rec(X, Y, W, H, n, 0);
-    const ok = out.every(([, , w, h]) => w >= MIN && h >= MIN && w / h < 3.2 && h / w < 3.2);
-    if (ok || tryN === 59) { if (style === 'hero') out.sort((a, b) => b[2] * b[3] - a[2] * a[3]); return out; } // 큰 칸이 1번(가장 먼저 뜬 메시지)
+const GB_MAX = 10; // 벽 한 면에 함께 띄우는 풍등 최대 개수 (가운데 큰 풍등 1 + 뒤쪽 작은 풍등 9)
+// ===== 좌·우 외벽 배정: 승인되는 순간 정해서 관객 폰에 「왼쪽/오른쪽 외벽」을 미리 안내 =====
+// 기다리는 풍등이 적은 벽으로, 같으면 직전과 반대 벽으로 번갈아. QR 안내가 나오는 왼쪽 벽은 되도록 비워 둠
+// items: 지금 승인 대기(approved)·송출 중(playing)인 목록 {side, status, updatedAt}
+function gbNextSide(items, cfg) {
+  const qr = gbQr(cfg); if (qr === 'on') return 'R'; // QR 안내를 켜 둔 동안에는 오른쪽 벽에만
+  const wait = { L: 0, R: 0 }, on = { L: 0, R: 0 }; let last = null;
+  for (const x of items) if (x.side === 'L' || x.side === 'R') {
+    (x.status === 'approved' ? wait : on)[x.side]++;
+    if (!last || (x.updatedAt || 0) >= (last.updatedAt || 0)) last = x;
   }
+  if (qr === 'auto' && !wait.L && !on.L && !wait.R) return 'R'; // 왼쪽 벽에 QR 안내가 떠 있고 오른쪽이 밀리지 않으면 QR을 그대로 둠
+  if (wait.L !== wait.R) return wait.L < wait.R ? 'L' : 'R';
+  return last && last.side === 'L' ? 'R' : 'L';
 }
-for (let n = 2; n <= GB_MAX; n++) {
-  const L = GB_LAYOUTS[n] = GB_LAYOUTS[n] || {};
-  if (n >= 4) L.hero = { name: '크게 하나 + 나머지', a: gbGenLayout(n, 'hero', 1) };
-  if (n >= 5) L.even = { name: '고르게', a: gbGenLayout(n, 'even', 1) };
-  L.mosaicA = { name: '크기 섞기 A', a: gbGenLayout(n, 'mosaic', 3) };
-  L.mosaicB = { name: '크기 섞기 B', a: gbGenLayout(n, 'mosaic', 11) };
-}
-// 레이아웃 셔플: 켜 두면 일정 시간마다 새 '크기 섞기' 배치로 바뀜. 시각 기준으로 정해서 외벽·미리보기가 같은 배치를 그림
-const GB_SHUFFLE_MS = 20000;
-function gbShuffleLayout(n, side) { const k = Math.floor(Date.now() / GB_SHUFFLE_MS); return gbGenLayout(n, 'mosaic', k * 13 + (side === 'R' ? 7 : 1)); }
-const GB_LAYOUT_DEFAULT = { 2: 'rows', 3: 'top1', 4: 'top1', 5: 'hero', 6: 'hero', 7: 'hero', 8: 'hero', 9: 'hero', 10: 'hero' };
-function gbLayoutSel(cfg) { let sel = {}; try { sel = JSON.parse((cfg && cfg.wall_layout) || '{}') || {}; } catch (e) {}
-  const out = {}; for (let n = 2; n <= GB_MAX; n++) out[n] = sel[n] && GB_LAYOUTS[n][sel[n]] ? sel[n] : GB_LAYOUT_DEFAULT[n]; return out; }
+// 왼쪽 외벽 QR 안내: auto(왼쪽 벽이 비면 표시) · on(계속 표시, 풍등은 오른쪽 벽에만) · off. 접수를 닫으면 어디에도 표시하지 않음
+function gbQr(cfg) { const c = cfg || {}; return c.intake === 'closed' ? 'off' : ['on', 'off'].includes(c.wall_qr) ? c.wall_qr : 'auto'; }
 
 function supabaseRelay(url, key, staffKey) {
   const sb = window.supabase.createClient(url, key, { auth: { persistSession: false } });
@@ -360,16 +154,16 @@ function supabaseRelay(url, key, staffKey) {
       return { ok: true };
     },
     async status(id) {
-      const { data, error } = await sb.from('guestbook').select('id,status,side,created_at').eq('id', id).maybeSingle();
+      const { data, error } = await sb.from('guestbook').select('id,status,side,created_at,updated_at').eq('id', id).maybeSingle();
       if (error) fail(error);
       if (!data) throw new Error('없음');
       let position = 0;
       if (data.status === 'approved') {
-        const c = await sb.from('guestbook').select('id', { count: 'exact', head: true })
-          .eq('status', 'approved').lt('created_at', data.created_at);
-        position = (c.count || 0) + 1;
+        let q = sb.from('guestbook').select('id', { count: 'exact', head: true }).eq('status', 'approved').lt('created_at', data.created_at);
+        if (data.side) q = q.eq('side', data.side); // 벽마다 따로 나오므로 같은 벽에서 앞에 있는 수만 셈
+        position = ((await q).count || 0) + 1;
       }
-      return { ok: true, status: data.status, position, side: data.side };
+      return { ok: true, status: data.status, position, side: data.side, updatedAt: Date.parse(data.updated_at) || 0 };
     },
     // 운영 설정 (capture_mode: both | photo)
     async getConfig() {
@@ -477,8 +271,8 @@ function localRelay() {
       const me = items.find(x => x.id === id);
       if (!me) throw new Error('없음');
       const position = me.status === 'approved'
-        ? items.filter(x => x.status === 'approved' && x.createdAt < me.createdAt).length + 1 : 0;
-      return { ok: true, status: me.status, position, side: me.side };
+        ? items.filter(x => x.status === 'approved' && x.createdAt < me.createdAt && (!me.side || x.side === me.side)).length + 1 : 0;
+      return { ok: true, status: me.status, position, side: me.side, updatedAt: me.updatedAt };
     },
     async getConfig() { try { return Object.assign({ ...DEFAULT_CONFIG }, JSON.parse(localStorage.getItem('woori-gb-config') || '{}')); } catch (e) { return { ...DEFAULT_CONFIG }; } },
     async setConfig(k, v) { const c = await this.getConfig(); c[k] = v; localStorage.setItem('woori-gb-config', JSON.stringify(c)); return { ok: true }; },
@@ -486,7 +280,7 @@ function localRelay() {
   };
 }
 
-const GB_BUILD = '1209-1534'; // 빌드 버전 (build_repo.py가 '월일-시분'으로 채움) — 콘솔이 외벽 화면 버전과 비교
+const GB_BUILD = '1224-1632'; // 빌드 버전 (build_repo.py가 '월일-시분'으로 채움) — 콘솔이 외벽 화면 버전과 비교
 // 새 버전 자동 반영: 1분마다 이 페이지의 최신 파일을 캐시 없이 받아 버전이 바뀌었으면 새로고침 (외벽·콘솔 전용)
 // 외벽은 새로고침해도 떠 있던 메시지를 그대로 이어서 띄우므로 안전. 받아 둔 최신 파일이 브라우저 캐시를 갱신해서 새로고침하면 바로 새 버전
 function gbAutoUpdate(ms = 60000) {
@@ -499,11 +293,12 @@ function gbAutoUpdate(ms = 60000) {
     } catch (e) {}
   }, ms);
 }
-const DEFAULT_CONFIG = { capture_mode: 'both', review_mode: 'on', wall_multi: '1', wall_layout: '{}', wall_hold: '10', wall_pin: '[]', wall_shuffle: 'off', wall_test: 'off' }; // review_mode: on(검수) | off(검수 없이 바로 송출)
-// 외벽에 머무는 시간 (검수 콘솔 「머무는 시간」): '10' · '30' · '60'초, 'keep' = 계속 (다음 사람이 기다릴 때만 가장 오래된 것부터 교대)
-const GB_HOLDS = { '10': '10초', '30': '30초', '60': '1분', keep: '계속' };
+const DEFAULT_CONFIG = { capture_mode: 'both', review_mode: 'on', intake: 'open', wall_multi: '10', wall_hold: '10', wall_pin: '[]', wall_qr: 'auto', wall_test: 'off' };
+// review_mode: on(검수) | off(검수 없이 바로 송출) · intake: open(접수 중) | closed(새 접수 마감, 이미 받은 풍등은 계속 송출)
+// 가운데에 크게 머무는 시간 (검수 콘솔 「머무는 시간」): '5'(대기가 많을 때) · '10' · '30' · '60'초, 'keep' = 다음 풍등이 올 때까지 계속
+const GB_HOLDS = { '5': '5초', '10': '10초', '30': '30초', '60': '1분', keep: '계속' };
 function gbHold(cfg) { const v = String((cfg && cfg.wall_hold) || '10'); return GB_HOLDS[v] ? v : '10'; }
-// 고정(📌)된 메시지 id 목록: 머무는 시간과 상관없이 스태프가 내릴 때까지 외벽에 남음
+// 고정(📌)된 풍등 id 목록: 작아져서 뒤로 간 뒤에도 스태프가 내릴 때까지 외벽에 남음
 function gbPins(cfg) { try { const a = JSON.parse((cfg && cfg.wall_pin) || '[]'); return Array.isArray(a) ? a.map(String) : []; } catch (e) { return []; } }
 function mimeExt(m) { return m.includes('mp4') ? 'mp4' : m.includes('webm') ? 'webm' : m.includes('png') ? 'png' : m.includes('webp') ? 'webp' : m.includes('jpeg') || m.includes('jpg') ? 'jpg' : 'bin'; }
 
@@ -537,13 +332,13 @@ async function gbStaffGate(force) {
     try { localStorage.removeItem(STAFF_KEY_LS); } catch (e) {} location.reload(); return;
   }
   const g = document.createElement('div'); g.id = 'gbKeyGate';
-  g.style.cssText = 'position:fixed;inset:0;z-index:99999;display:grid;place-items:center;background:rgba(10,26,51,.72);backdrop-filter:blur(6px);font-family:-apple-system,"Malgun Gothic",sans-serif';
-  g.innerHTML = `<form style="background:#fff;border-radius:20px;padding:32px 36px;width:min(420px,90vw);box-shadow:0 30px 80px rgba(0,0,0,.35);text-align:center">
-    <div style="font-size:22px;font-weight:800;color:#0a1a33;margin-bottom:8px">스태프 키 입력</div>
-    <div style="font-size:14px;color:#5a6b80;line-height:1.5;margin-bottom:18px">승인·반려·송출에 필요한 키예요.<br>한 번 입력하면 이 PC에 저장돼요.</div>
-    <input name="k" autocomplete="off" spellcheck="false" placeholder="스태프 키" style="width:100%;box-sizing:border-box;font-size:18px;padding:12px 14px;border:2px solid #cfe0f5;border-radius:12px;outline:none;text-align:center;letter-spacing:.05em">
-    <div data-msg style="min-height:20px;font-size:13px;color:#e5484d;margin:10px 0 6px"></div>
-    <button style="width:100%;font-size:17px;font-weight:700;color:#fff;border:0;border-radius:999px;padding:13px;background:linear-gradient(90deg,#5aaefb,#3b74f2);cursor:pointer">확인</button>
+  g.style.cssText = 'position:fixed;inset:0;z-index:99999;display:grid;place-items:center;background:rgba(8,5,3,.78);backdrop-filter:blur(6px);font-family:-apple-system,"Malgun Gothic",sans-serif';
+  g.innerHTML = `<form style="background:#1d140d;border:1px solid rgba(255,200,110,.3);border-radius:20px;padding:32px 36px;width:min(420px,90vw);box-shadow:0 30px 80px rgba(0,0,0,.35);text-align:center">
+    <div style="font-size:22px;font-weight:800;color:#ffd68a;margin-bottom:8px">스태프 키 입력</div>
+    <div style="font-size:14px;color:#d9c8a8;line-height:1.5;margin-bottom:18px">승인·반려·송출에 필요한 키예요.<br>한 번 입력하면 이 PC에 저장돼요.</div>
+    <input name="k" autocomplete="off" spellcheck="false" placeholder="스태프 키" style="width:100%;box-sizing:border-box;font-size:18px;padding:12px 14px;border:2px solid rgba(255,200,110,.4);background:#0e0906;color:#fff6e4;border-radius:12px;outline:none;text-align:center;letter-spacing:.05em">
+    <div data-msg style="min-height:20px;font-size:13px;color:#ff8a6a;margin:10px 0 6px"></div>
+    <button style="width:100%;font-size:17px;font-weight:700;color:#2b1704;border:0;border-radius:999px;padding:13px;background:linear-gradient(#ffd27a,#f6a93b);cursor:pointer">확인</button>
   </form>`;
   document.body.appendChild(g);
   const f = g.querySelector('form'), inp = f.k, msg = g.querySelector('[data-msg]');
@@ -553,13 +348,178 @@ async function gbStaffGate(force) {
   f.addEventListener('submit', async e => {
     e.preventDefault();
     const k = inp.value.trim(); if (!k) return;
-    msg.style.color = '#5a6b80'; msg.textContent = '확인 중…';
-    let ok = false; try { ok = await gbCheckStaffKey(k); } catch (err) { msg.style.color = '#e5484d'; msg.textContent = '서버에 연결할 수 없어요: ' + err.message; return; }
-    if (!ok) { msg.style.color = '#e5484d'; msg.textContent = '키가 맞지 않아요.'; inp.select(); return; }
+    msg.style.color = '#d9c8a8'; msg.textContent = '확인 중…';
+    let ok = false; try { ok = await gbCheckStaffKey(k); } catch (err) { msg.style.color = '#ff8a6a'; msg.textContent = '서버에 연결할 수 없어요: ' + err.message; return; }
+    if (!ok) { msg.style.color = '#ff8a6a'; msg.textContent = '키가 맞지 않아요.'; inp.select(); return; }
     try { localStorage.setItem(STAFF_KEY_LS, k); } catch (err) {}
     const u = new URL(location.href); u.searchParams.delete('key'); location.replace(u); // 저장한 키로 다시 열기
   });
 }
+
+// ===== 풍등 그래픽 엔진 — 모바일·외벽 공통 (WebGL) =====
+// 3D 풍등을 미리 그려 둔 그림(assets/lantern/)에 셀피 영상을 곡면으로 감아 실시간으로 그림. 폰에서도 가볍게 돌도록 3D 모델은 싣지 않음
+// 좌표는 화면 픽셀(왼쪽 위 0,0). w = 풍등 몸통 폭, 높이는 w * GB_LANTERN.h
+const GB_LANTERN = {"n":20,"h":1.3579,"fa":1.204,"p":[0.1588,0.8021,0.1789,0.796,0.2029,0.7902,0.2313,0.785,0.2609,0.7799,0.2924,0.7749,0.3302,0.7713,0.3726,0.7694,0.4148,0.7679,0.4567,0.7661,0.5,0.7658,0.5433,0.7661,0.586,0.7673,0.6276,0.7693,0.6679,0.7719,0.7068,0.7751,0.7393,0.7799,0.7694,0.7849,0.7974,0.7902,0.8212,0.796,0.8372,0.8024,0.1491,0.7681,0.1665,0.7612,0.1903,0.7549,0.2193,0.7492,0.2513,0.7439,0.2838,0.7385,0.3276,0.7361,0.3664,0.7321,0.4109,0.7306,0.4548,0.7289,0.5,0.7282,0.545,0.729,0.5894,0.7304,0.6328,0.7325,0.6733,0.7358,0.7161,0.7385,0.7478,0.7441,0.7808,0.7492,0.8096,0.7549,0.8336,0.7612,0.8495,0.7682,0.1351,0.7337,0.1522,0.7263,0.1785,0.7197,0.2063,0.7132,0.2395,0.7074,0.2739,0.7017,0.3201,0.6993,0.3626,0.696,0.4076,0.6939,0.4536,0.6925,0.5,0.6908,0.5469,0.6919,0.593,0.6934,0.6384,0.6955,0.6819,0.6985,0.726,0.7017,0.7579,0.708,0.7929,0.7133,0.8221,0.7196,0.8469,0.7264,0.8656,0.7337,0.1179,0.6992,0.1386,0.6915,0.1634,0.6841,0.1942,0.6774,0.2285,0.6712,0.2647,0.6651,0.3095,0.6613,0.3553,0.6581,0.4024,0.6556,0.451,0.6543,0.5,0.6532,0.549,0.6543,0.5974,0.6557,0.6443,0.6583,0.69,0.6615,0.7349,0.6652,0.7709,0.6713,0.8057,0.6774,0.8362,0.6841,0.8611,0.6915,0.8807,0.6993,0.1082,0.6654,0.1294,0.6573,0.1554,0.6495,0.1874,0.6426,0.2211,0.6357,0.2625,0.6305,0.3046,0.6254,0.3526,0.6226,0.4001,0.6195,0.4496,0.6178,0.5,0.6172,0.5502,0.6181,0.5999,0.6195,0.647,0.6228,0.6947,0.6257,0.7391,0.6301,0.7792,0.6357,0.8124,0.6426,0.8443,0.6496,0.8711,0.6572,0.8909,0.6655,0.0974,0.6316,0.1184,0.6229,0.1454,0.6148,0.1771,0.6072,0.2162,0.601,0.2529,0.5939,0.3007,0.59,0.3452,0.5846,0.3972,0.5831,0.4479,0.5808,0.5,0.5805,0.5521,0.5808,0.6024,0.5833,0.6536,0.5852,0.6954,0.5915,0.7451,0.5945,0.7823,0.6013,0.8214,0.6075,0.8542,0.6148,0.8816,0.6229,0.9016,0.6317,0.0876,0.598,0.1068,0.5886,0.1356,0.5801,0.1698,0.5724,0.2076,0.5653,0.2424,0.5569,0.2944,0.5537,0.3416,0.5486,0.394,0.5464,0.4466,0.5445,0.5,0.5438,0.5535,0.5443,0.6062,0.5462,0.6586,0.5485,0.7054,0.5537,0.7575,0.557,0.7926,0.5653,0.8287,0.5727,0.8652,0.58,0.8927,0.5886,0.9119,0.598,0.0715,0.5639,0.0949,0.5542,0.1236,0.5452,0.1574,0.5367,0.1948,0.5287,0.2344,0.5208,0.2855,0.5162,0.3375,0.5124,0.3906,0.5095,0.445,0.5077,0.5,0.5071,0.5551,0.5076,0.6094,0.5095,0.6624,0.5125,0.7142,0.5163,0.7657,0.5207,0.8043,0.529,0.8426,0.5367,0.8771,0.545,0.9051,0.5542,0.926,0.5641,0.0662,0.5308,0.0881,0.5206,0.1171,0.5111,0.1517,0.5024,0.1905,0.4942,0.2321,0.4864,0.2822,0.4812,0.3351,0.4773,0.3888,0.4741,0.4439,0.4719,0.5,0.4711,0.5561,0.4718,0.6113,0.4739,0.6644,0.4776,0.7171,0.4815,0.7678,0.4865,0.8084,0.4945,0.8475,0.5025,0.883,0.5111,0.9114,0.5207,0.9334,0.5309,0.0592,0.4977,0.0811,0.4871,0.1108,0.4773,0.1461,0.4682,0.1868,0.46,0.2311,0.4527,0.2827,0.4478,0.331,0.4411,0.3868,0.4385,0.4429,0.4363,0.5,0.4356,0.557,0.4363,0.6131,0.4386,0.6689,0.4413,0.7173,0.4478,0.7687,0.4528,0.808,0.4614,0.8536,0.4682,0.8891,0.4773,0.9184,0.4871,0.9405,0.4978,0.054,0.465,0.0756,0.4539,0.1053,0.4436,0.1406,0.434,0.1831,0.4259,0.2263,0.4178,0.2786,0.4126,0.3287,0.4062,0.3844,0.4026,0.4421,0.401,0.5,0.4002,0.558,0.4009,0.6161,0.4021,0.6712,0.4063,0.7196,0.4134,0.773,0.418,0.8156,0.4263,0.8592,0.4341,0.8941,0.4437,0.924,0.4539,0.9451,0.465,0.0452,0.4319,0.0688,0.4206,0.099,0.4099,0.1359,0.4002,0.1758,0.3909,0.2183,0.3818,0.2724,0.3765,0.3269,0.3716,0.3828,0.3675,0.441,0.3654,0.5,0.3647,0.559,0.3653,0.617,0.3677,0.673,0.3717,0.7275,0.3765,0.7819,0.3817,0.8237,0.391,0.8638,0.4003,0.9,0.4101,0.9307,0.4206,0.9546,0.4319,0.0431,0.3997,0.0659,0.3879,0.0967,0.377,0.1334,0.3669,0.1741,0.3575,0.2157,0.3478,0.2714,0.3428,0.3263,0.338,0.3826,0.3339,0.4406,0.3311,0.5,0.3303,0.5594,0.3311,0.6176,0.3337,0.6741,0.3377,0.7291,0.3426,0.784,0.3479,0.8257,0.3576,0.866,0.3671,0.9025,0.3771,0.9332,0.388,0.9565,0.3997,0.0415,0.3677,0.0653,0.3558,0.096,0.3445,0.1317,0.334,0.1749,0.325,0.2195,0.3162,0.2723,0.3101,0.3248,0.3038,0.3821,0.3001,0.4406,0.2977,0.5,0.297,0.5594,0.2977,0.6181,0.2999,0.6751,0.3038,0.7275,0.3102,0.7802,0.3163,0.8244,0.3252,0.8678,0.3341,0.9036,0.3446,0.9341,0.3558,0.9585,0.3677,0.0399,0.3358,0.0647,0.3237,0.0952,0.3121,0.1326,0.3017,0.1773,0.2931,0.2236,0.2848,0.2735,0.2777,0.3245,0.2705,0.3818,0.2667,0.4406,0.2644,0.5,0.2637,0.5594,0.2645,0.6182,0.2667,0.6752,0.2706,0.7257,0.2781,0.7781,0.2842,0.8227,0.2931,0.8675,0.3017,0.9044,0.3122,0.9351,0.3237,0.9615,0.3356,0.0393,0.3041,0.0643,0.2917,0.0946,0.2799,0.1318,0.2692,0.174,0.2596,0.2173,0.2498,0.2699,0.2432,0.3251,0.238,0.382,0.2339,0.4406,0.2313,0.5,0.2307,0.5594,0.2314,0.6179,0.2339,0.6741,0.2384,0.7287,0.2439,0.7828,0.2498,0.826,0.2596,0.8672,0.2695,0.9047,0.2801,0.9352,0.2918,0.9598,0.3042,0.0432,0.2731,0.0672,0.2605,0.0975,0.2485,0.1343,0.2377,0.1753,0.2276,0.2177,0.2176,0.2724,0.2118,0.3268,0.2063,0.3822,0.2013,0.4409,0.1992,0.5,0.1984,0.5591,0.1993,0.6173,0.2017,0.6732,0.2063,0.7274,0.2119,0.7823,0.2174,0.8245,0.2277,0.8655,0.2378,0.9025,0.2486,0.9323,0.2606,0.9563,0.2731,0.0502,0.2426,0.0754,0.2302,0.1049,0.2182,0.14,0.2071,0.1791,0.1966,0.2231,0.1873,0.2757,0.1809,0.3281,0.1747,0.3845,0.171,0.4421,0.1689,0.5,0.1681,0.5579,0.1691,0.6154,0.171,0.6712,0.1751,0.7244,0.1809,0.7779,0.1867,0.822,0.1963,0.8592,0.2073,0.8947,0.2183,0.9246,0.2302,0.9493,0.2427,0.0603,0.2127,0.0837,0.2001,0.1126,0.1881,0.1474,0.1771,0.1882,0.1675,0.2339,0.1593,0.2824,0.1521,0.3317,0.1448,0.387,0.1412,0.4432,0.1389,0.5,0.138,0.5568,0.139,0.6129,0.1412,0.6679,0.145,0.7164,0.1527,0.7652,0.1595,0.8124,0.1673,0.8524,0.1772,0.8869,0.1882,0.9162,0.2001,0.9394,0.2127,0.0702,0.1831,0.0926,0.1703,0.1205,0.1583,0.1558,0.1476,0.195,0.1378,0.2371,0.1285,0.2854,0.1216,0.3366,0.1161,0.3898,0.1119,0.4444,0.1092,0.5,0.1081,0.5556,0.1092,0.6102,0.112,0.6629,0.1164,0.7143,0.1217,0.7631,0.1285,0.8053,0.1377,0.8445,0.1476,0.8789,0.1584,0.9073,0.1703,0.9294,0.1829,0.0911,0.1549,0.1148,0.1429,0.1412,0.1313,0.1745,0.121,0.2121,0.1118,0.2521,0.103,0.2974,0.0961,0.345,0.0902,0.3956,0.0865,0.4475,0.0843,0.5,0.0831,0.5524,0.0843,0.6043,0.0866,0.6548,0.0904,0.7017,0.0966,0.7477,0.103,0.7874,0.1119,0.8256,0.1209,0.8586,0.1313,0.8848,0.1429,0.9077,0.1549]}; // 풍등 앞면(가로·세로 n칸)이 그림 위에서 놓이는 자리
+const GB_FRONT = 1.1; // 풍등 앞면의 가로:세로 비율
+// 세로로 찍은 셀피에서 풍등 앞면에 담기는 부분 (얼굴이 오는 가운데보다 살짝 위를 기준으로 자름)
+function gbFrontCrop(vw, vh) {
+  if (vw / vh < GB_FRONT) { const sh = vw / GB_FRONT; return [0, (vh - sh) * .42, vw, sh]; }
+  const sw = vh * GB_FRONT; return [(vw - sw) / 2, 0, sw, vh];
+}
+const gbImg = (src) => new Promise(r => { const i = new Image(); i.onload = () => r(i); i.onerror = () => r(null); i.src = src; });
+const gbClamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x));
+const gbSmooth = (a, b, x) => { const t = gbClamp((x - a) / (b - a)); return t * t * (3 - 2 * t); };
+const gbMix = (a, b, t) => a + (b - a) * t;
+
+// 풍등 앞면에 들어갈 그림 한 장 (셀피 영상·사진 + 손글씨 한마디)
+class GbFront {
+  constructor(W, message) {
+    this.c = document.createElement('canvas'); this.c.width = W; this.c.height = Math.round(W / GB_FRONT);
+    this.g = this.c.getContext('2d'); this.message = message || ''; this.msg = null; this.dirty = true;
+  }
+  resize(W) { if (this.c.width === W) return; this.c.width = W; this.c.height = Math.round(W / GB_FRONT); this.msg = null; this.dirty = true; }
+  drawMessage() {
+    const W = this.c.width, H = this.c.height, c = this.msg = document.createElement('canvas'); c.width = W; c.height = H;
+    if (!this.message) return;
+    const g = c.getContext('2d'), maxW = W * .8;
+    const sh = g.createLinearGradient(0, H * .5, 0, H); sh.addColorStop(0, 'rgba(12,6,2,0)'); sh.addColorStop(.55, 'rgba(12,6,2,.42)'); sh.addColorStop(1, 'rgba(12,6,2,.62)');
+    g.fillStyle = sh; g.fillRect(0, H * .5, W, H * .5);
+    let size = W * .135, lines = [];
+    const wrap = () => { g.font = `${size}px NanumPen, cursive`; lines = []; let ln = '';
+      for (const w of this.message.split(/\s+/)) { const t = ln ? ln + ' ' + w : w; if (ln && g.measureText(t).width > maxW) { lines.push(ln); ln = w; } else ln = t; } if (ln) lines.push(ln);
+      return lines.length <= 2 && lines.every(l => g.measureText(l).width <= maxW); };
+    while (!wrap() && size > W * .07) size *= .94;
+    g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = '#fffaf0'; g.shadowColor = 'rgba(0,0,0,.65)'; g.shadowBlur = size * .16;
+    g.translate(W / 2, H * .83 - (lines.length - 1) * size * .42); g.rotate(-.035);
+    lines.forEach((l, i) => g.fillText(l, 0, i * size * .88));
+  }
+  // src: <video>·<img>·<canvas>, mirror: 전면 카메라는 거울처럼
+  paint(src, mirror) {
+    const g = this.g, W = this.c.width, H = this.c.height, vw = src && (src.videoWidth || src.naturalWidth || src.width), vh = src && (src.videoHeight || src.naturalHeight || src.height);
+    if (!this.msg) this.drawMessage();
+    if (vw && vh) { const [x, y, w, h] = gbFrontCrop(vw, vh); g.save(); if (mirror) { g.translate(W, 0); g.scale(-1, 1); } g.drawImage(src, x, y, w, h, 0, 0, W, H); g.restore(); }
+    else { g.fillStyle = '#1a1009'; g.fillRect(0, 0, W, H); }
+    if (this.msg.width) g.drawImage(this.msg, 0, 0);
+    this.dirty = true;
+  }
+}
+
+class GbStage {
+  constructor(canvas) {
+    this.c = canvas; this.ok = false; this.textures = new Map();
+    const opt = { alpha: true, premultipliedAlpha: true, antialias: true, powerPreference: 'high-performance' };
+    const gl = this.gl = canvas.getContext('webgl2', opt) || canvas.getContext('webgl', opt); if (!gl) return;
+    this.gl2 = typeof WebGL2RenderingContext !== 'undefined' && gl instanceof WebGL2RenderingContext;
+    gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA); // 미리 곱한 알파: a=0 이면 '빛 더하기', 아니면 보통 겹치기
+    gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true);
+    const sh = (t, s) => { const o = gl.createShader(t); gl.shaderSource(o, s); gl.compileShader(o); if (!gl.getShaderParameter(o, gl.COMPILE_STATUS)) console.error(gl.getShaderInfoLog(o)); return o; };
+    const prog = (vs, fs, attrs) => { const p = gl.createProgram(); gl.attachShader(p, sh(gl.VERTEX_SHADER, vs)); gl.attachShader(p, sh(gl.FRAGMENT_SHADER, 'precision mediump float;' + fs));
+      attrs.forEach((a, i) => gl.bindAttribLocation(p, i, a)); gl.linkProgram(p); if (!gl.getProgramParameter(p, gl.LINK_STATUS)) console.error(gl.getProgramInfoLog(p));
+      const u = {}; for (let i = 0, n = gl.getProgramParameter(p, gl.ACTIVE_UNIFORMS); i < n; i++) { const k = gl.getActiveUniform(p, i).name; u[k] = gl.getUniformLocation(p, k); } return { p, u }; };
+    this.pSprite = prog('attribute vec2 p;attribute vec2 t;attribute vec4 k;uniform vec2 R;varying vec2 v;varying vec4 c;void main(){v=t;c=k;gl_Position=vec4(p.x/R.x*2.-1.,1.-p.y/R.y*2.,0.,1.);}',
+      'varying vec2 v;varying vec4 c;uniform sampler2D T;void main(){gl_FragColor=texture2D(T,v)*c;}', ['p', 't', 'k']);
+    const warpVS = 'attribute vec2 p;attribute vec2 t;uniform vec2 R;uniform vec4 B;uniform vec2 O;varying vec2 v;varying vec2 s;uniform vec4 Q;uniform mediump float M;' +
+      'void main(){v=t;s=p;vec2 d=(p-.5)*B.zw;d=vec2(d.x*O.x-d.y*O.y,d.x*O.y+d.y*O.x);vec2 q=mix(Q.xy+vec2(t.x,1.-t.y)*Q.zw,B.xy+d,M);gl_Position=vec4(q.x/R.x*2.-1.,1.-q.y/R.y*2.,0.,1.);}';
+    // 불이 붙으면 아래에서 위로 밝아짐
+    const LIT = 'uniform float L;uniform float F;uniform float A;float lit(float y){return smoothstep(0.,1.,L*1.9-(1.-y)*.9);}';
+    this.pBody = prog(warpVS, 'varying vec2 s;uniform sampler2D T;uniform sampler2D U;' + LIT +
+      'void main(){vec4 a=texture2D(T,s),b=texture2D(U,s);float l=lit(s.y);vec4 c=mix(b*vec4(.92,.9,.92,1.),a*vec4(vec3(F),1.),l);' +
+      'vec2 d=(s-vec2(.5,.93))*vec2(1.,1.35);float g=exp(-dot(d,d)*26.)*L*F;c.rgb+=vec3(1.,.62,.24)*g*.26*c.a;gl_FragColor=c*A;}', ['p', 't']);
+    this.pFront = prog(warpVS, 'varying vec2 v;varying vec2 s;uniform float M;uniform sampler2D T;uniform sampler2D U;' + LIT +
+      'void main(){vec3 c=texture2D(T,vec2(v.x,1.-v.y)).rgb;float l=lit(s.y),r=texture2D(U,s).r;c*=mix(1.,r,M);c=mix(c,c*mix(.72,1.03*F,l)+vec3(.055,.03,.004)*l*F,M);' +
+      'vec2 e=smoothstep(vec2(0.),vec2(.03),v)*smoothstep(vec2(0.),vec2(.03),1.-v);float a=mix(1.,e.x*e.y,M)*A;gl_FragColor=vec4(c*a,a);}', ['p', 't']);
+    this.pHaze = prog('attribute vec2 p;varying vec2 v;void main(){v=vec2(p.x,1.-p.y);gl_Position=vec4(p*2.-1.,0.,1.);}',
+      'varying vec2 v;uniform sampler2D T;uniform sampler2D U;uniform vec4 O;uniform vec2 S;uniform float A;void main(){float a=texture2D(T,v*S+O.xy).r,b=texture2D(U,v*S*.83+O.zw).r;' +
+      'float h=a*b*1.7+.10*b;float y=v.y;float w=.12+.88*smoothstep(.08,.62,y)*(1.-smoothstep(.78,1.,y)*.8);vec3 c=vec3(.5,.245,.085)*h*w+vec3(.075,.03,.012)*smoothstep(0.,.5,y)*(1.-smoothstep(.75,1.,y));' +
+      'gl_FragColor=vec4(c*A,0.);}', ['p']);
+    const n = GB_LANTERN.n, P = GB_LANTERN.p, vtx = [], idx = [];
+    for (let r = 0; r <= n; r++) for (let q = 0; q <= n; q++) { const k = (r * (n + 1) + q) * 2; vtx.push(P[k], P[k + 1], q / n, r / n); }
+    for (let r = 0; r < n; r++) for (let q = 0; q < n; q++) { const a = r * (n + 1) + q; idx.push(a, a + 1, a + n + 1, a + 1, a + n + 2, a + n + 1); }
+    const buf = (t, d) => { const b = gl.createBuffer(); gl.bindBuffer(t, b); gl.bufferData(t, d, gl.STATIC_DRAW); return b; };
+    this.bGrid = buf(gl.ARRAY_BUFFER, new Float32Array(vtx)); this.bIdx = buf(gl.ELEMENT_ARRAY_BUFFER, new Uint16Array(idx)); this.nIdx = idx.length;
+    this.bQuad = buf(gl.ARRAY_BUFFER, new Float32Array([0, 0, 0, 0, 1, 0, 1, 0, 0, 1, 0, 1, 1, 1, 1, 1]));
+    this.bUnit = buf(gl.ARRAY_BUFFER, new Float32Array([0, 0, 1, 0, 0, 1, 1, 1]));
+    this.bDyn = gl.createBuffer(); this.data = new Float32Array(6 * 8 * 1200); this.k = 0;
+    this.ok = true;
+  }
+  async load(haze) {
+    if (!this.ok) return this;
+    const names = ['lit', 'unlit', 'rib', 'small'].concat(haze ? ['hazeA', 'hazeB'] : []);
+    const im = await Promise.all(names.map(n => gbImg(`assets/lantern/${n}.webp`)));
+    if (im.some(i => !i)) { this.ok = false; return this; }
+    names.forEach((n, i) => { if (n !== 'small') this['t_' + n] = this.tex(im[i], true); });
+    // 작은 풍등·번짐·불씨를 한 장에 모아 한 번에 그림
+    const a = document.createElement('canvas'); a.width = a.height = 512; const g = a.getContext('2d'), s = im[3];
+    g.drawImage(s, 0, 0, 252, 252 * s.height / s.width * 1); this.smallV = 252 * s.height / s.width / 512;
+    const dot = (x, y, r, st) => { const q = g.createRadialGradient(x, y, 0, x, y, r); st.forEach(([o, c]) => q.addColorStop(o, c)); g.fillStyle = q; g.fillRect(x - r, y - r, r * 2, r * 2); };
+    dot(384, 128, 126, [[0, 'rgba(255,164,72,.62)'], [.28, 'rgba(255,140,48,.34)'], [.6, 'rgba(255,110,24,.1)'], [1, 'rgba(255,90,10,0)']]);
+    dot(320, 384, 62, [[0, 'rgba(255,252,236,1)'], [.14, 'rgba(255,214,140,.9)'], [.42, 'rgba(255,150,50,.24)'], [1, 'rgba(255,120,20,0)']]);
+    this.atlas = this.tex(a, true);
+    return this;
+  }
+  tex(src, mip) {
+    const gl = this.gl, t = gl.createTexture(); t.mip = mip && this.gl2; this.upload(t, src);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, t.mip ? gl.LINEAR_MIPMAP_LINEAR : gl.LINEAR);
+    return t;
+  }
+  upload(t, src) { const gl = this.gl; gl.bindTexture(gl.TEXTURE_2D, t); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, src); if (t.mip) gl.generateMipmap(gl.TEXTURE_2D); }
+  free(front) { const t = this.textures.get(front); if (t) { this.gl.deleteTexture(t); this.textures.delete(front); } }
+  begin(W, H, scale = 1) {
+    const gl = this.gl, cw = Math.round(W * scale), ch = Math.round(H * scale); if (this.c.width !== cw || this.c.height !== ch) { this.c.width = cw; this.c.height = ch; }
+    this.W = W; this.H = H; this.S = scale; gl.viewport(0, 0, cw, ch); gl.disable(gl.SCISSOR_TEST); gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT); this.k = 0;
+  }
+  clip(x, y, w, h) { const gl = this.gl, s = this.S; this.flush(); gl.enable(gl.SCISSOR_TEST); gl.scissor(Math.round(x * s), Math.round((this.H - y - h) * s), Math.round(w * s), Math.round(h * s)); }
+  noClip() { this.flush(); this.gl.disable(this.gl.SCISSOR_TEST); }
+  quad(x, y, w, h, u0, v0, u1, v1, r, g, b, a, rot = 0) {
+    if (this.k + 48 > this.data.length) this.flush();
+    const c = Math.cos(rot), s = Math.sin(rot), hw = w / 2, hh = h / 2, d = this.data; let k = this.k;
+    for (const [i, j] of GB_QUAD) { const X = (i ? hw : -hw), Y = (j ? hh : -hh); d[k++] = x + X * c - Y * s; d[k++] = y + X * s + Y * c; d[k++] = i ? u1 : u0; d[k++] = j ? v1 : v0; d[k++] = r; d[k++] = g; d[k++] = b; d[k++] = a; }
+    this.k = k;
+  }
+  small(x, y, w, a = 1, rot = 0, b = 1) { this.quad(x, y, w, w * GB_LANTERN.h, 0, 0, 252 / 512, this.smallV, a * b, a * b, a * b, a, rot); }
+  glow(x, y, r, a) { this.quad(x, y, r * 2, r * 2, .502, .002, .998, .498, a, a, a, 0); }
+  spark(x, y, r, a) { this.quad(x, y, r * 2, r * 2, .502, .627, .748, .873, a, a, a, 0); }
+  flush() {
+    if (!this.k) return; const gl = this.gl, P = this.pSprite; gl.useProgram(P.p); gl.uniform2f(P.u.R, this.W, this.H); gl.uniform1i(P.u.T, 0); gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, this.atlas);
+    gl.bindBuffer(gl.ARRAY_BUFFER, this.bDyn); gl.bufferData(gl.ARRAY_BUFFER, this.data.subarray(0, this.k), gl.DYNAMIC_DRAW);
+    for (let i = 0; i < 3; i++) gl.enableVertexAttribArray(i);
+    gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 32, 0); gl.vertexAttribPointer(1, 2, gl.FLOAT, false, 32, 8); gl.vertexAttribPointer(2, 4, gl.FLOAT, false, 32, 16);
+    gl.drawArrays(gl.TRIANGLES, 0, this.k / 8); gl.disableVertexAttribArray(2); this.k = 0;
+  }
+  haze(x, y, w, h, t, a = 1) { // 금빛 연기가 천천히 흐르는 배경
+    this.clip(x, y, w, h); const gl = this.gl, P = this.pHaze, s = this.S; gl.viewport(Math.round(x * s), Math.round((this.H - y - h) * s), Math.round(w * s), Math.round(h * s));
+    gl.useProgram(P.p); gl.uniform1i(P.u.T, 0); gl.uniform1i(P.u.U, 1); gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, this.t_hazeA); gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, this.t_hazeB);
+    gl.uniform2f(P.u.S, .34, .6); gl.uniform4f(P.u.O, .25 + .2 * Math.sin(t * .043 + x), .18 + .14 * Math.cos(t * .031), .28 - .2 * Math.sin(t * .037 + 1.3), .22 - .16 * Math.cos(t * .027 + x)); gl.uniform1f(P.u.A, a);
+    gl.bindBuffer(gl.ARRAY_BUFFER, this.bUnit); gl.enableVertexAttribArray(0); gl.disableVertexAttribArray(1); gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+    gl.viewport(0, 0, this.c.width, this.c.height); this.noClip();
+  }
+  // 큰 풍등 하나. front: GbFront(없으면 빈 풍등), lit 0~1, from/morph: 촬영 화면의 네모(from=[x,y,w,h])에서 풍등 앞면으로 변해 가는 정도
+  lantern({ x, y, w, rot = 0, lit = 1, flick = 1, alpha = 1, body = 1, front = null, from = null, morph = 1, glow = 1 }) {
+    if (alpha <= .003) return;
+    if (lit > 0 && glow > 0) { this.glow(x, y + w * .1, w * 1.12, .62 * lit * flick * alpha * glow); this.glow(x, y + w * .55, w * .7, .3 * lit * flick * alpha * glow); }
+    this.flush();
+    const gl = this.gl, h = w * GB_LANTERN.h;
+    const run = (P, t0, t1, a, grid) => {
+      gl.useProgram(P.p); gl.uniform2f(P.u.R, this.W, this.H); gl.uniform4f(P.u.B, x, y, w, h); gl.uniform2f(P.u.O, Math.cos(rot), Math.sin(rot));
+      const q = from || [0, 0, 0, 0]; if (P.u.Q) gl.uniform4f(P.u.Q, q[0], q[1], q[2], q[3]); gl.uniform1f(P.u.M, grid ? morph : 1);
+      gl.uniform1f(P.u.L, lit); gl.uniform1f(P.u.F, flick); gl.uniform1f(P.u.A, a); gl.uniform1i(P.u.T, 0); gl.uniform1i(P.u.U, 1);
+      gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, t1); gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, t0);
+      gl.bindBuffer(gl.ARRAY_BUFFER, grid ? this.bGrid : this.bQuad); gl.enableVertexAttribArray(0); gl.enableVertexAttribArray(1);
+      gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 16, 0); gl.vertexAttribPointer(1, 2, gl.FLOAT, false, 16, 8);
+      if (grid) { gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, this.bIdx); gl.drawElements(gl.TRIANGLES, this.nIdx, gl.UNSIGNED_SHORT, 0); } else gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+    };
+    if (body > 0) run(this.pBody, this.t_lit, this.t_unlit, alpha * body, false);
+    if (front) {
+      let t = this.textures.get(front); gl.activeTexture(gl.TEXTURE0);
+      if (!t) { t = this.tex(front.c, true); this.textures.set(front, t); front.dirty = false; }
+      else if (front.dirty) { this.upload(t, front.c); front.dirty = false; }
+      run(this.pFront, t, this.t_rib, alpha, true);
+    }
+  }
+}
+const GB_QUAD = [[0, 0], [1, 0], [0, 1], [1, 0], [1, 1], [0, 1]];
+const gbFlick = (t, k = 0) => 1 + .035 * Math.sin(t * 9.1 + k * 3) + .025 * Math.sin(t * 21.7 + k) + .02 * Math.sin(t * 5.3 + k * 7); // 촛불 흔들림
 
 
 if (!Relay) { document.body.innerHTML = '<p style="color:#fff;font:20px sans-serif;padding:40px">연결 정보가 없어요. 주소 뒤에 ?api=웹앱URL 을 붙여 열어주세요. (같은 PC 테스트는 ?local)</p>'; throw new Error('no relay'); }
@@ -570,15 +530,19 @@ if (PREVIEW) Relay.setStatus = async () => ({ ok: true });
 // ===== 송출 설정 =====
 const PANEL_W = 1080, PANEL_H = 1920;   // 벽 한 면 해상도 (MadMapper에서 좌/우로 잘라 매핑)
 const SIDES = ['L', 'R'];               // 서예박물관 좌·우 외벽
-// 한 메시지가 외벽에 머무는 시간은 검수 콘솔 「머무는 시간」(기본 10초 = 5초 영상 2회)에서 정함
+// 풍등 하나가 가운데에 크게 머무는 시간은 검수 콘솔 「머무는 시간」(기본 10초 = 5초 영상 2회)에서 정함
 const POLL_MS = 1500;
-const PRELOAD = 4;                      // 미리 받아둘 영상 수 (검수 대기 포함)
+const PRELOAD = 6;                      // 미리 받아둘 영상 수 (검수 대기 포함)
 
 const stage = document.getElementById('stage');
 const STAGE_W = PANEL_W * SIDES.length;
-stage.style.width = STAGE_W + 'px';
-stage.style.height = PANEL_H + 'px';
-const S = PANEL_W / 1080; // 디자인 기준(1080×1920) 대비 배율
+stage.style.width = STAGE_W + 'px'; stage.style.height = PANEL_H + 'px';
+let viewScale = 1;
+function fit() {
+  viewScale = Math.min(innerWidth / STAGE_W, innerHeight / PANEL_H);
+  stage.style.transform = `translate(${(innerWidth - STAGE_W * viewScale) / 2}px, ${(innerHeight - PANEL_H * viewScale) / 2}px) scale(${viewScale})`;
+}
+addEventListener('resize', fit); fit();
 
 // 참여 페이지 주소 (QR) — 운영 키(key)는 빼고, Apps Script 모드면 api만 전달
 const JOIN_URL = (() => {
@@ -594,185 +558,80 @@ function qrSvg(text) {
 }
 const QR = qrSvg(JOIN_URL);
 
-const FORMS = ['semi', 'square', 'capsule', 'circle'];
 const LS_KEY = 'woori-gb-lights';
-let lights = +(localStorage.getItem(LS_KEY) || 0);
-function splitChars(el, cls = 'ch') {
-  let i = 0;
-  const walk = (node) => [...node.childNodes].forEach(n => {
-    if (n.nodeType === 3) { const f = document.createDocumentFragment();
-      [...n.textContent].forEach(c => { if (c === ' ') { f.append(' '); return; } const sp = document.createElement('span'); sp.className = cls; sp.style.setProperty('--i', i++);
-        sp.style.setProperty('--rot', ((Math.random() - .5) * 14).toFixed(1) + 'deg'); sp.textContent = c; f.append(sp); });
-      n.replaceWith(f); }
-    else if (n.nodeType === 1 && n.tagName !== 'BR') walk(n);
-  });
-  walk(el);
-}
+let lights = +(localStorage.getItem(LS_KEY) || 0); // 누적 송출 수
+let cfg = { ...DEFAULT_CONFIG };
+
+// ===== 화면 구성: 밤하늘(.bg) → 풍등 그래픽(캔버스 한 장) → 글·QR·로고(.panel) =====
+const bgs = SIDES.map((side, i) => { const b = document.createElement('div'); b.className = 'bg'; b.style.cssText = `left:${i * PANEL_W}px;width:${PANEL_W}px;height:${PANEL_H}px`; stage.append(b); return b; });
+const glc = document.createElement('canvas'); glc.id = 'gl'; stage.append(glc);
 const panels = SIDES.map((side, idx) => {
-  const el = document.createElement('div');
-  el.className = 'panel';
-  el.style.width = PANEL_W + 'px'; el.style.height = PANEL_H + 'px';
+  const el = document.createElement('div'); el.className = 'panel'; el.style.cssText = `left:${idx * PANEL_W}px;width:${PANEL_W}px;height:${PANEL_H}px`;
   el.innerHTML = `
-  <div class="inner" style="transform:scale(${S})">
-    <div class="bg"></div>
-    <div class="shape"></div><div class="dot2"></div>
-    <div class="frame"><video muted playsinline></video><img alt=""></div>
-    <div class="idle">
-      <div class="scene sc-join" data-s="join">
-        <div class="label">NEW YEAR GUESTBOOK · 참여하기</div>
-        <div class="t1 sp">QR 찍고 셀피 5초,<br><b>이 벽에 내가 나와요</b></div>
-        <div class="qr">${QR}</div>
-        <div class="steps"><span><b>1</b>한마디</span><span><b>2</b>셀피 5초</span><span><b>3</b>1~2분 뒤 이 벽에</span></div>
-      </div>
-      <div class="scene sc-clock" data-s="clock">
-        <div class="label clkLabel">NOW · 지금 시각</div>
-        <div class="clk"><span class="hh">00</span><i>:</i><span class="mm">00</span><small class="date">2026. 12. 31 WED</small></div>
-        <div class="rule"></div>
-        <div class="left1">2027년까지</div>
-        <div class="left2">-</div>
-        <div class="left3">새해 인사, 지금 남겨 주세요</div>
-      </div>
-      <div class="scene sc-how" data-s="how">
-        <div class="label">HOW TO · 참여 방법</div>
-        <div class="t1 sp" style="margin:22px 0 40px">이렇게 참여해요</div>
-        <div class="rows">
-          <div class="row" style="--r:0"><div class="n">1</div><div><b>광장 QR을 찍어요</b><span>앱 설치 없이 바로 열려요</span></div></div>
-          <div class="row" style="--r:1"><div class="n">2</div><div><b>한마디 + 셀피 5초</b><span>영상이 어려우면 사진도 OK</span></div></div>
-          <div class="row" style="--r:2"><div class="n">3</div><div><b>1~2분 뒤 이 벽에</b><span>확인 후 이 벽에 크게 나와요</span></div></div>
-        </div>
-        <div class="howq"><div class="qr">${QR}</div>지금 바로<br>찍어 보세요</div>
-      </div>
-      <div class="scene sc-frame" data-s="frame">
-        <div class="label">NEXT ON THIS WALL</div>
-        <div class="ghost"><em></em></div>
-        <div class="t1 sp">다음 주인공은<br>바로 당신</div>
-        <div class="eta etaT">새해 인사, 지금 여기에</div>
-      </div>
-    </div>
-    <div class="msg"><div class="w"></div></div>
-    <div class="cards"></div>
-    <div class="brand">
-      <div class="slogan">2027 새해, 우리는 해</div>
-      <div class="cobrand"><img class="ci b" src="assets/ci_blue.png" alt="우리금융그룹"><img class="ci w" src="assets/ci_white.png" alt=""><i class="sep"></i><img class="ci b sac" src="assets/sac_color.png" alt="예술의전당"><img class="ci w sac" src="assets/sac_white.png" alt=""></div>
-    </div>
-    <div class="tlayer"></div>
+  <div class="foot"><div class="slogan">2027 새해, 우리는 해</div>${side === 'L' ? '<img class="sac" src="assets/sac_white.png" alt="예술의전당">' : '<img src="assets/ci_white.png" alt="우리금융그룹">'}</div>
+  <div class="scene sc-qr" data-s="qr">
+    <div class="pill">우리 새해 풍등제</div>
+    <h1 style="--n:1">새해를 비출<br>나만의 <em>풍등</em>을<br>만들어 보세요.</h1>
+    <p style="--n:2">QR을 찍고 소망과 셀피를 남기면<br>풍등이 되어 이 벽에 떠올라요.</p>
+    <div class="qr" style="--n:3">${QR}</div>
+    <div class="steps" style="--n:4"><div><b>1</b>한마디 쓰기</div><div><b>2</b>셀피 찍기</div><div><b>3</b>외벽에 빛나기</div></div>
+  </div>
+  <div class="scene sc-title" data-s="title">
+    <div class="pill">우리 새해 풍등제</div>
+    <h1 style="--n:1">2027 새해,<br><em>우리는 해</em></h1>
+    <p style="--n:2">우리의 소망이 모여<br>새로운 해를 밝힙니다.</p>
+  </div>
+  <div class="scene sc-clock" data-s="clock">
+    <div class="label clkLabel">지금 시각</div>
+    <div class="clk" style="--n:1"><span class="hh">00</span><i>:</i><span class="mm">00</span></div>
+    <div class="date" style="--n:2"></div><div class="rule" style="--n:2"></div>
+    <div class="left1" style="--n:3">2027년까지</div><div class="left2" style="--n:3">-</div><div class="left3" style="--n:4"></div>
   </div>`;
-  stage.appendChild(el);
-  const p = { side, el, img: el.querySelector('.frame img'), video: el.querySelector('video'), msg: el.querySelector('.msg .w'), idle: el.querySelector('.idle'), busy: false, item: null, form: idx, softT: 0,
-    scenes: [...el.querySelectorAll('.scene')], sc: idx - 1, scT: 0, cards: [], cardsEl: el.querySelector('.cards'), lastSpawn: 0, tcards: [], tlayer: el.querySelector('.tlayer') };
-  el.querySelectorAll('.sp').forEach(t => splitChars(t));
-  return p;
+  stage.append(el);
+  // real: 실제 풍등, test: 검수 콘솔 「테스트 풍등」. main은 가운데 큰 풍등, 나머지는 뒤쪽 작은 풍등
+  return { side, idx, el, bg: bgs[idx], ox: idx * PANEL_W, real: { list: [], main: null }, test: { list: [], main: null }, loading: false, calm: 1, qrA: 0, emptyT: 0, testT: 0, testN: idx * 3 };
 });
-// 2D 도형으로 먼저 리드 → 잠시 뒤 그라데이션으로
-function soften(p, ms = 900) { p.el.classList.remove('soft'); clearTimeout(p.softT); p.softT = setTimeout(() => p.el.classList.add('soft'), ms); }
-function setForm(p, f) { p.el.dataset.form = f; soften(p); }
-// ===== 대기 시퀀스 =====
-// 장면 순서 · 길이 · 도형. 좌·우 벽은 한 장면씩 엇갈려 시작 → 늘 다른 장면 (어느 한쪽엔 QR)
-const SCENES = [
-  { id: 'join',  ms: 8000, form: ['semi', 'circle'] },
-  { id: 'clock', ms: 8000, form: ['full', 'full'] },
-  { id: 'how',   ms: 9000, form: ['pill', 'capsule'] },
-  { id: 'frame', ms: 7000, form: ['frame', 'frame'] },
-];
-// 「다음 주인공」 장면 하단 문장 — 나올 때마다 무작위 (직전 문장과 겹치지 않게)
-const INVITES = ['새해 인사, 지금 여기에', '당신의 한마디, 이 벽에', '2027년 첫 인사, 여기서', '오늘 밤의 주인공, 지금 여기에',
-  '가족에게 한마디, 이 벽에', '올해의 다짐, 지금 여기에', '고마운 사람에게, 이 벽에서', '새해 첫 셀피, 여기에'];
-let lastInvite = -1;
-function pickInvite() { let k; do { k = Math.floor(Math.random() * INVITES.length); } while (k === lastInvite && INVITES.length > 1); lastInvite = k; return INVITES[k]; }
-function showScene(p, i) {
-  p.sc = (i + SCENES.length) % SCENES.length; const S0 = SCENES[p.sc], idx = panels.indexOf(p);
-  if (S0.id === 'frame') p.el.querySelector('.etaT').textContent = pickInvite();
-  setForm(p, S0.form[idx % 2]);
-  p.scenes.forEach(el => { const on = el.dataset.s === S0.id; el.classList.toggle('on', on); el.classList.remove('in'); if (on) { void el.offsetWidth; el.classList.add('in'); } });
-  clearTimeout(p.scT); p.scT = setTimeout(() => { if (!p.busy && !p.cards.length) showScene(p, p.sc + 1); }, S0.ms);
+
+// ===== 대기 화면 =====
+// 왼쪽 벽: QR 참여 안내 (검수 콘솔 「왼쪽 QR 안내」 자동·켜기·끄기). 그 밖에는 제목과 시계가 번갈아 나옴
+const SCENE_MS = 12000;
+function syncScene() {
+  const turn = Math.floor(Date.now() / SCENE_MS);
+  for (const p of panels) {
+    const lane = testOn ? p.test : p.real, busy = lane.list.some(e => !e.done);
+    const s = busy ? '' : p.side === 'L' && gbQr(cfg) !== 'off' ? 'qr' : (turn + p.idx) % 2 ? 'clock' : 'title';
+    if (p.scene === s) continue; p.scene = s;
+    p.el.querySelectorAll('.scene').forEach(x => x.classList.toggle('on', x.dataset.s === s));
+    p.el.classList.toggle('qrOn', s === 'qr'); p.bg.classList.toggle('busy', busy);
+  }
 }
-function replayIdleText(p) { showScene(p, p.sc + 1); } // 송출이 끝나면 다음 장면부터 이어서
 // 시계 · 남은 시간 (기본: 2027-01-01 00:00 KST, 테스트는 ?target=2026-11-18T16:00:00+09:00)
 const TARGET = new Date(QS.get('target') || '2027-01-01T00:00:00+09:00').getTime();
 const pad2 = n => String(n).padStart(2, '0');
 function tickClock() {
   const now = new Date(), kst = new Date(now.getTime() + (now.getTimezoneOffset() + 540) * 60000), diff = TARGET - now.getTime();
-  const days = ['SUN', 'MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT'];
+  const days = ['일', '월', '화', '수', '목', '금', '토'];
   let label, l1, l2, l3;
   if (diff > 0) {
     const t = Math.ceil(diff / 1000), h = Math.floor(t / 3600), m = Math.floor(t % 3600 / 60), s = t % 60;
-    label = 'NOW · 지금 시각'; l1 = '2027년까지';
+    label = '지금 시각'; l1 = '2027년까지';
     l2 = h >= 24 ? `${Math.floor(h / 24)}<small>일</small>${h % 24}<small>시간</small>` : h > 0 ? `${h}<small>시간</small>${pad2(m)}<small>분</small>` : `${m}<small>분</small>${pad2(s)}<small>초</small>`;
-    l3 = h === 0 && m < 1 ? '곧 새해예요! 함께 외쳐요' : '새해 인사, 지금 남겨 주세요';
+    l3 = h === 0 && m < 1 ? '곧 새해예요! 함께 외쳐요' : '새해 소망을 풍등에 담아 띄워 보세요';
   } else {
     const t = Math.floor(-diff / 1000), h = Math.floor(t / 3600), m = Math.floor(t % 3600 / 60), s = t % 60;
-    label = 'HAPPY NEW YEAR 2027'; l1 = '2027년이 밝은 지';
+    label = '2027년 새해 복 많이 받으세요'; l1 = '2027년이 밝은 지';
     l2 = h > 0 ? `${h}<small>시간</small>${pad2(m)}<small>분</small>` : `${m}<small>분</small>${pad2(s)}<small>초</small>`;
-    l3 = '새해 첫 인사를 이 벽에 남겨 주세요';
+    l3 = '우리의 소망이 새로운 해를 밝혀요';
   }
   panels.forEach(p => { const e = p.el;
     e.querySelector('.hh').textContent = pad2(kst.getHours()); e.querySelector('.mm').textContent = pad2(kst.getMinutes());
-    e.querySelector('.date').textContent = `${kst.getFullYear()}. ${pad2(kst.getMonth() + 1)}. ${pad2(kst.getDate())} ${days[kst.getDay()]}`;
+    e.querySelector('.date').textContent = `${kst.getFullYear()}년 ${kst.getMonth() + 1}월 ${kst.getDate()}일 ${days[kst.getDay()]}요일`;
     e.querySelector('.clkLabel').textContent = label; e.querySelector('.left1').textContent = l1; e.querySelector('.left2').innerHTML = l2; e.querySelector('.left3').textContent = l3;
   });
 }
-setTimeout(() => { tickClock(); setInterval(tickClock, 500); panels.forEach(p => showScene(p, p.sc + 1)); }, 0);
-
-// 한마디: 글자 수에 맞춰 크기 조절 (최대 2줄) + 글자별 애니메이션
-function setMessage(p, text) {
-  const w = p.msg; w.innerHTML = '';
-  if (!text) return;
-  // 단어는 줄바꿈 없이 묶고, 그 안에서 글자마다 따로 움직임
-  let k = 0;
-  text.split(' ').forEach((word, wi) => {
-    if (wi) w.append(' ');
-    const ws = document.createElement('span'); ws.style.whiteSpace = 'nowrap'; ws.style.display = 'inline-block';
-    [...word].forEach(c => { const sp = document.createElement('span'); sp.className = 'c'; sp.style.setProperty('--i', k++); sp.style.setProperty('--rot', ((Math.random() - .5) * 14).toFixed(1) + 'deg'); sp.textContent = c; ws.append(sp); });
-    w.append(ws);
-  }); w.lastChild && w.lastChild.insertAdjacentHTML('beforeend', '<span class="c star" style="--i:' + k + ';--rot:0deg"></span>');
-  let size = 150; w.style.fontSize = size + 'px';
-  while (size > 70 && (w.scrollWidth > 960 || w.offsetHeight > size * 2 + 6)) { size -= 6; w.style.fontSize = size + 'px'; }
-}
-function renderLights() {} // 하단 빛 띠는 제거됨 (송출 수는 lights 변수·HUD로만 확인)
-
-function fit() {
-  const sc = Math.min(innerWidth / STAGE_W, innerHeight / PANEL_H);
-  stage.style.transform = `translate(${(innerWidth - STAGE_W * sc) / 2}px, ${(innerHeight - PANEL_H * sc) / 2}px) scale(${sc})`;
-}
-addEventListener('resize', fit); fit();
-
-// ===== 빛 입자 (천천히 떠오르는 빛 + 송출 시작 반짝임) =====
-const fx = document.createElement('canvas');
-fx.id = 'fx'; fx.width = STAGE_W; fx.height = PANEL_H; stage.appendChild(fx);
-const ctx = fx.getContext('2d');
-const dust = Array.from({ length: 90 }, () => ({
-  x: Math.random() * STAGE_W, y: Math.random() * PANEL_H, r: (Math.random() * 4 + 2) * S,
-  vy: -(Math.random() * .5 + .15) * S, ph: Math.random() * 6.28, c: Math.random() < .5 ? '22,115,255' : '25,195,255' }));
-const sparks = [];
-function burst(p) {
-  const i = panels.indexOf(p), ox = i * PANEL_W, f = { x: ox + 22 * S, y: 22 * S, w: 1036 * S, h: 1876 * S };
-  for (let k = 0; k < 200; k++) {
-    const t = Math.random(), edge = k % 4;
-    const x = edge === 0 ? f.x + t * f.w : edge === 1 ? f.x + f.w : edge === 2 ? f.x + t * f.w : f.x;
-    const y = edge === 0 ? f.y : edge === 1 ? f.y + t * f.h : edge === 2 ? f.y + f.h : f.y + t * f.h;
-    const a = Math.random() * 6.28, sp = (Math.random() * 7 + 2) * S;
-    sparks.push({ x, y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, life: 1, r: (Math.random() * 5 + 3) * S, c: Math.random() < .5 ? '22,115,255' : '57,184,255' });
-  }
-}
-(function loop(t) {
-  ctx.clearRect(0, 0, fx.width, fx.height);
-  for (const d of dust) {
-    d.y += d.vy; if (d.y < -10) { d.y = PANEL_H + 10; d.x = Math.random() * STAGE_W; }
-    const a = .15 + .25 * (1 + Math.sin(t / 800 + d.ph)) / 2;
-    ctx.fillStyle = `rgba(${d.c},${a})`; ctx.beginPath(); ctx.arc(d.x, d.y, d.r, 0, 6.28); ctx.fill();
-  }
-  for (let i = sparks.length - 1; i >= 0; i--) {
-    const s = sparks[i];
-    s.x += s.vx; s.y += s.vy; s.vx *= .95; s.vy *= .95; s.life -= .014;
-    if (s.life <= 0) { sparks.splice(i, 1); continue; }
-    ctx.fillStyle = `rgba(${s.c},${s.life})`; ctx.beginPath(); ctx.arc(s.x, s.y, s.r * (0.4 + s.life * .6), 0, 6.28); ctx.fill();
-  }
-  requestAnimationFrame(loop);
-})(0);
-
 // ===== 대기열 =====
 // 검수 대기(pending) 단계부터 영상을 미리 받아두고, 승인(approved)되면 바로 재생
-const queue = [];          // 승인된 항목 {id, message}
+const queue = [];          // 승인된 항목 {id, message, side}
 const seen = new Set();    // 큐에 넣었거나 송출한 id
 const ready = new Map();   // id → objectURL (미리 받은 영상)
 const loading = new Set();
@@ -782,6 +641,8 @@ let paused = false, played = 0, lastErr = '';
 let reviewOff = false;     // 검수 OFF: 접수 즉시 송출 대기열로
 const autoOk = new Set();
 
+let lastItems = new Map(); // 가장 최근에 받은 목록 (콘솔에서 벽이 바뀌면 대기열에도 반영)
+function reroute(it, side) { it.side = side; it.updatedAt = Date.now(); Relay.setStatus(it.id, 'approved', side).catch(() => {}); }
 let polling = false, pollAgain = false, lastPoll = 0, pollT = 0;
 const RESUME_MAX = 12 * 3600 * 1000; // 송출 화면이 다시 켜질 때 이어서 띄울 '송출 중' 기록의 최대 나이 (그보다 오래된 건 지난 행사 기록)
 async function poll() {
@@ -795,16 +656,19 @@ async function poll() {
   try {
     const items = await Relay.list('pending,approved,playing');
     const active = new Set(items.map(x => x.id));
+    lastItems = new Map(items.map(x => [x.id, x]));
     // 이 화면이 막 켜졌을 때(새로고침·PC 재시작·「송출 화면 새로고침」) 이미 '송출 중'인 메시지는 그대로 다시 띄움 (절대 파기하지 않음)
     // 단, 오래전(RESUME_MAX 넘게) 송출 화면이 꺼지면서 남긴 기록만 송출 완료 처리 — 콘솔 「지금 외벽에」에 유령으로 남지 않게
     if (!poll.cleaned) { poll.cleaned = true;
       const resume = items.filter(it => it.status === 'playing' && !onAir.has(it.id)).sort((a, b) => (a.updatedAt || a.createdAt) - (b.updatedAt || b.createdAt));
       for (const it of resume) {
         if (Date.now() - (it.updatedAt || it.createdAt || 0) > RESUME_MAX) { it.status = 'played'; Relay.setStatus(it.id, 'played', it.side).catch(() => {}); continue; }
-        seen.add(it.id); it.resume = true; queue.push(it); // 원래 벽(side)으로 먼저 돌아감
+        seen.add(it.id); it.resume = true; if (!SIDES.includes(it.side)) it.side = SIDES[0]; queue.push(it); // 원래 벽(side)으로 먼저 돌아감
       } }
     for (const it of items) {
-      if (it.status === 'pending' && reviewOff && !autoOk.has(it.id)) { autoOk.add(it.id); it.status = 'approved'; Relay.setStatus(it.id, 'approved').catch(() => autoOk.delete(it.id)); }
+      if (it.status === 'pending' && reviewOff && !autoOk.has(it.id)) { autoOk.add(it.id); it.side = gbNextSide(items.filter(x => x !== it), cfg); it.status = 'approved'; it.updatedAt = Date.now(); Relay.setStatus(it.id, 'approved', it.side).catch(() => autoOk.delete(it.id)); }
+      // 벽이 정해지지 않은 풍등(예전 콘솔에서 승인 등)이나, QR 안내를 켜 둔 왼쪽 벽 차례인 풍등은 여기서 벽을 정해 관객 폰에도 알림
+      if (it.status === 'approved' && !onAir.has(it.id) && (!SIDES.includes(it.side) || (gbQr(cfg) === 'on' && it.side === 'L'))) reroute(it, gbNextSide(items.filter(x => x !== it), cfg));
       if (it.status === 'approved' && !seen.has(it.id)) { seen.add(it.id); queue.push(it); }
     }
     // 살아 있는 목록은 위에서 이 화면이 직접 승인한 것(검수 OFF)까지 넣은 뒤에 만듦
@@ -820,12 +684,14 @@ async function poll() {
   } catch (e) { lastErr = e.message; }
   polling = false;
   preload();
+  for (const q of queue) { const it = lastItems.get(q.id); if (it) q.side = it.side; }
   schedule();
   if (pollAgain) { pollAgain = false; poll(); }
 }
 
 async function preload() {
-  const targets = [...queue, ...pendingList].slice(0, PRELOAD);
+  const near = [0, 1, 2].flatMap(k => SIDES.map(s => queue.filter(q => q.side === s)[k])).filter(Boolean); // 벽마다 다음 차례부터
+  const targets = [...new Set([...near, ...pendingList, ...queue])].slice(0, PRELOAD);
   for (const it of targets) {
     if (ready.has(it.id) || loading.has(it.id)) continue;
     loading.add(it.id);
@@ -841,244 +707,180 @@ async function preload() {
   }
 }
 
-// 동시 송출 설정 (검수 콘솔 「동시 송출」): '1' 기본 · '2'~'10' 벽마다 최대 N개 · 'auto' 대기 인원에 따라 1~10개
-let multiMode = '1';
+// 동시 송출 설정 (검수 콘솔 「동시 송출」): 벽마다 가운데 1개를 포함해 최대 N개(1~10) · 'auto' 대기 인원에 따라 1~10개
+let multiMode = '10';
 function wallCap() {
   if (multiMode === 'auto') { const b = queue.length + pendingList.length; return b <= 1 ? 1 : b <= 3 ? 2 : b <= 6 ? 3 : b <= 10 ? 4 : b <= 14 ? 6 : b <= 20 ? 8 : 10; }
-  return Math.max(1, Math.min(GB_MAX, +multiMode || 1));
+  return Math.max(1, Math.min(GB_MAX, +multiMode || GB_MAX));
 }
-// ===== 외벽에 머무는 시간 (검수 콘솔 「머무는 시간」 · 📌고정 · 내리기) =====
-// '10'·'30'·'60': 그 시간만큼 보여 준 뒤 내려감(영상은 반복 재생, 한 바퀴가 끝나는 시점에) · 'keep': 계속 띄워 두고,
-// 다음 사람이 기다리는데 빈 칸이 없을 때만 가장 오래 떠 있던 것부터 교대. 고정된 메시지는 스태프가 내릴 때까지 남음
-let holdMode = '10', pins = new Set();
-const onAir = new Map(); // id → { id, isPhoto, start, done, wantEnd, remote, finish }
+// ===== 풍등 연출 =====
+// 새 풍등이 아래에서 떠올라 가운데에 크게 머무르고, 다음 풍등이 준비되면 작아지며 뒤쪽 풍등들 사이로 섞여 천천히 위로 올라감.
+// 「동시 송출」 개수를 넘으면 가장 오래된 풍등부터 하늘 위로 날아가고, 이때 송출 완료(파기)로 처리됨.
+// 머무는 시간 'keep': 다음 풍등이 올 때까지 가운데에 계속 (최소 10초). 📌고정된 풍등은 스태프가 내릴 때까지 남음(뒤쪽으로는 이동)
+let holdMode = '10', pins = new Set(), testOn = false, testT0 = 0;
+const onAir = new Map(); // id → 풍등
 const MIN_SHOW = 10000;  // 계속 모드에서 교대되기 전 최소 노출 시간
-const holdMs = () => holdMode === 'keep' ? Infinity : (+holdMode || 10) * 1000;
-function shouldEnd(e) {
-  if (e.wantEnd) return true;
-  if (testOn) return false; // 테스트 칸으로 가려진 동안은 머무는 시간이 멈춤
-  if (PREVIEW) return false; // 미리보기는 실제 외벽에서 내려갈 때까지 그대로
-  if (pins.has(e.id)) return false;
-  return performance.now() - e.start + 600 >= holdMs();
+const LINGER = 20000;    // 다음 풍등이 없을 때 머무는 시간이 지난 뒤 더 떠 있는 시간. 지나면 벽을 비우고 대기 화면(QR 안내)으로
+const holdMs = () => holdMode === 'keep' ? MIN_SHOW : (+holdMode || 10) * 1000;
+const MAIN = [540, 868, 612];
+const SLOTS = [ // 뒤쪽 풍등 자리 [가로 중심, 세로 중심, 너비]: 왼쪽 줄 · 오른쪽 줄 (아래에서 위로)
+  [[176, 1300, 238], [226, 1024, 190], [186, 722, 208], [280, 352, 230], [170, 62, 192]],
+  [[904, 1452, 248], [924, 1138, 178], [890, 862, 190], [852, 520, 216], [914, 158, 206]]];
+const glStage = new GbStage(glc);
+const cleanMsg = (it) => String(it.message || '');
+function makeLantern(it, src, isPhoto) {
+  const e = { id: it.id, it, src, isPhoto, test: !!it.test, front: new GbFront(768, cleanMsg(it)), start: performance.now(), mainT: performance.now(), backT: 0, col: -1, done: false, remote: false, gone: 0,
+    x: MAIN[0], y: 2420, w: 360, vx: 0, vy: 0, vw: 0, a: 1, dim: 1, ph: Math.random() * 6.28, n: Math.floor(Math.random() * 3), finish: () => release(e) };
+  document.fonts && document.fonts.load('40px NanumPen', cleanMsg(it) || '가').then(() => { e.front.msg = null; e.fresh = true; }).catch(() => {});
+  e.fresh = true; return e;
 }
-function hasFreeSlot() {
-  const cap = wallCap();
-  return cap === 1 ? panels.some(p => !p.busy && !p.cards.length) : panels.some(p => !p.busy && p.cards.length < cap);
+// 풍등 하나를 가운데로. 있던 풍등은 뒤쪽으로 물러남
+function admit(p, lane, e, instant) {
+  const old = lane.main; e.p = p; e.lane = lane; lane.list.push(e); lane.main = e; e.mainT = performance.now();
+  if (old && !old.done) toBack(p, lane, old);
+  if (!PREVIEW || lane === p.test) trim(lane);
+  if (instant) { layout(lane); for (const x of lane.list) if (!x.done) { [x.x, x.y, x.w] = x.t; x.vx = x.vy = x.vw = 0; } e.a = 0; }
+  else { e.x = MAIN[0] + (p.idx ? 90 : -90); e.vy = -260; }
+  syncScene();
 }
-setInterval(() => {
-  if (paused || PREVIEW) return;
-  for (const e of onAir.values()) if (e.start && !e.done && e.isPhoto && shouldEnd(e)) e.finish(); // 사진은 시간이 되면 바로
-  // 기다리는 사람이 있는데 빈 칸이 없으면: 고정 안 된 것 중 가장 오래 떠 있던 것 하나를 교대 (한 번에 하나씩)
-  if (testOn || !queue.some(x => ready.has(x.id)) || hasFreeSlot()) return;
-  const list = [...onAir.values()];
-  if (list.some(e => e.done || e.wantEnd)) return;
-  const now = performance.now();
-  const v = list.filter(e => e.start && !pins.has(e.id) && now - e.start >= Math.min(MIN_SHOW, holdMs())).sort((a, b) => a.start - b.start)[0];
-  if (v) { v.wantEnd = true; if (v.isPhoto) v.finish(); } // 영상은 지금 바퀴가 끝나면 내려감
-}, 300);
-const SPAWN_GAP = 1400; // 한 벽에 창이 연달아 열릴 때 최소 간격 (한꺼번에 튀어나오지 않게)
-let spawnT = 0;
+function toBack(p, lane, e) {
+  const n = [0, 1].map(c => lane.list.filter(x => !x.done && x.col === c).length);
+  e.col = n[0] === n[1] ? (p.lastCol = p.lastCol ? 0 : 1) : n[0] < n[1] ? 0 : 1; e.backT = performance.now(); e.front.resize(320); e.fresh = true;
+}
+const pinned = (e) => !e.test && pins.has(e.id);
+function trim(lane) { // 개수를 넘으면 오래된 것부터 날려 보냄 (고정된 풍등은 제외)
+  const cap = lane === lane.list[0].p.test && multiMode === 'auto' ? GB_MAX : wallCap();
+  for (;;) { const on = lane.list.filter(e => !e.done); if (on.length <= cap) return; const v = on.filter(e => e !== lane.main && !pinned(e)).sort((a, b) => a.start - b.start)[0]; if (!v) return; v.finish(); }
+}
+function release(e) { // 하늘 위로 날아가며 송출 완료 → 중간지점에서 즉시 파기 (콘솔에서 내린 건 이미 처리됨)
+  if (e.done) return; e.done = true; e.gone = performance.now(); if (e.lane && e.lane.main === e) e.lane.main = null;
+  if (e.test) return;
+  if (!e.remote) Relay.setStatus(e.id, 'played', e.p.side).catch(() => {});
+  if (!PREVIEW) { played++; lights++; try { localStorage.setItem(LS_KEY, lights); } catch (err) {} }
+}
+function dispose(e) {
+  e.lane.list.splice(e.lane.list.indexOf(e), 1); glStage.free(e.front);
+  if (e.test) return;
+  if (e.src.pause) { e.src.pause(); e.src.removeAttribute('src'); e.src.load(); } else e.src.removeAttribute('src');
+  URL.revokeObjectURL(e.url); if (onAir.get(e.id) === e) onAir.delete(e.id);
+}
+// 받아 둔 파일을 열어 풍등으로 띄움
+function spawn(p, it, instant) {
+  p.loading = true; const url = ready.get(it.id); ready.delete(it.id);
+  const isPhoto = String(it.mime || '').startsWith('image'); let settled = false, guard;
+  const src = isPhoto ? new Image() : document.createElement('video');
+  const e = makeLantern(it, src, isPhoto); e.url = url; e.p = p; onAir.set(it.id, e);
+  const ok = () => { if (settled) return; settled = true; clearTimeout(guard); p.loading = false;
+    if (e.done) { URL.revokeObjectURL(url); onAir.delete(it.id); return; } // 여는 사이에 콘솔에서 내림
+    if (!isPhoto) src.play().catch(() => {});
+    e.start = performance.now(); admit(p, p.real, e, instant); if (testOn && !isPhoto) src.pause();
+    if (!it.resume) Relay.setStatus(it.id, 'playing', p.side).catch(() => {});
+    preload(); schedule(); };
+  const bad = () => { if (settled) return; settled = true; clearTimeout(guard); p.loading = false; if (!e.done) release(e); URL.revokeObjectURL(url); onAir.delete(it.id); schedule(); }; // 열리지 않는 파일은 건너뜀
+  if (isPhoto) { src.onload = ok; src.onerror = bad; src.src = url; guard = setTimeout(bad, 5000); }
+  else { src.muted = src.playsInline = src.loop = true; src.onloadeddata = ok; src.onerror = bad; src.src = url; src.load(); guard = setTimeout(bad, 15000); }
+}
 function schedule() {
-  if (paused) return;
-  if (testOn) return; // 테스트 칸 표시 중: 실제 메시지는 대기열에서 기다림
-  const cap = wallCap(), now = performance.now();
-  for (;;) {
-    const it = queue.find(x => ready.has(x.id));
-    if (!it) return;
-    const own = q => !it.resume || !it.side || q.side === it.side || !panels.some(o => o.side === it.side); // 다시 띄우는 메시지는 원래 벽으로
-    if (cap === 1) { // 기본: 벽마다 한 명씩 크게
-      const free = p => !p.busy && !p.cards.length;
-      const p = panels.find(p => free(p) && own(p)) || panels.find(free); if (!p) return;
-      queue.splice(queue.indexOf(it), 1); play(p, it); continue;
+  if (paused || PREVIEW || testOn || !glStage.ok) return; // 테스트 풍등 표시 중에는 실제 풍등이 대기열에서 기다림
+  const now = performance.now(), cap = wallCap(), qrHold = gbQr(cfg) === 'on';
+  for (const p of panels) {
+    const lane = p.real, m = lane.main, live = lane.list.filter(e => !e.done);
+    if (p.loading) continue;
+    const mine = queue.filter(q => q.side === p.side), back = mine.find(q => q.resume), next = back || (p.side === 'L' && qrHold ? null : mine[0]);
+    if (back) { if (ready.has(back.id)) { queue.splice(queue.indexOf(back), 1); spawn(p, back, true); } continue; } // 화면이 다시 켜졌을 때는 원래 모습으로 바로
+    if (next) {
+      p.emptyT = 0;
+      if (live.length >= cap && live.every(pinned)) { // 고정된 풍등으로 벽이 가득 참 → 빈자리가 있는 반대쪽 벽으로
+        const o = panels.find(q => q !== p && !(q.side === 'L' && qrHold) && q.real.list.filter(e => !e.done && pinned(e)).length < cap); if (o) reroute(next, o.side); continue; }
+      if (ready.has(next.id) && (!m || now - m.mainT >= holdMs())) { queue.splice(queue.indexOf(next), 1); spawn(p, next, false); }
+      else if (!ready.has(next.id)) preload();
+      continue;
     }
-    let cands = panels.filter(p => !p.busy && p.cards.length < cap);
-    if (cands.some(own)) cands = cands.filter(own);
-    if (!cands.length) return;
-    cands.sort((a, b) => a.cards.length - b.cards.length || a.lastSpawn - b.lastSpawn);
-    const p = cands[0], wait = it.resume ? 0 : p.lastSpawn + SPAWN_GAP - now; // 다시 띄우는 건 바로바로
-    if (wait > 0) { clearTimeout(spawnT); spawnT = setTimeout(schedule, wait + 20); return; }
-    queue.splice(queue.indexOf(it), 1); spawnCard(p, it);
+    if (!live.length) continue;
+    if (!m) { if (!p.emptyT) p.emptyT = now; if (now - p.emptyT > 1600) { p.emptyT = 0; const e = live.sort((a, b) => b.start - a.start)[0]; recall(e); } continue; } // 가운데 풍등을 내렸으면 뒤쪽 풍등이 앞으로
+    if (holdMode !== 'keep' || (qrHold && p.side === 'L')) if (now - m.mainT >= holdMs() + (qrHold && p.side === 'L' ? 0 : LINGER))
+      live.filter(e => !pinned(e)).sort((a, b) => b.w - a.w).forEach((e, i) => { if (!e.leaveAt) e.leaveAt = now + i * 450; });
+  }
+}
+function recall(e) { e.lane.main = e; e.col = -1; e.mainT = performance.now(); e.front.resize(768); e.fresh = true; }
+setInterval(schedule, 250);
+
+function layout(lane) {
+  for (const c of [0, 1]) lane.list.filter(e => !e.done && e !== lane.main && e.col === c).sort((a, b) => b.backT - a.backT).forEach((e, i) => { const s = SLOTS[c], q = s[Math.min(i, 4)]; e.t = i > 4 ? [q[0] + 60 * (i - 4), q[1] + 40, q[2]] : q; });
+  if (lane.main) lane.main.t = MAIN;
+}
+// 배경에서 떠오르는 작은 풍등·불씨 (벽마다)
+const deco = panels.map(() => ({
+  far: Array.from({ length: 26 }, () => ({ x: Math.random(), y: Math.random(), z: Math.pow(Math.random(), 1.7), p: Math.random() * 6.28 })).sort((a, b) => a.z - b.z),
+  near: Array.from({ length: 9 }, (_, i) => ({ x: (i % 3 + .2 + Math.random() * .6) / 3, y: (i + Math.random() * .6) / 9, z: .35 + Math.random() * .65, p: Math.random() * 6.28 })).sort((a, b) => a.z - b.z),
+  ember: Array.from({ length: 80 }, () => ({ x: Math.random(), y: Math.random(), r: 3 + Math.pow(Math.random(), 4) * 15, p: Math.random() * 6.28, v: .012 + Math.random() * .035 })) }));
+const trail = []; // 떠오르는 풍등이 흘리는 불씨
+let lastT = performance.now(), frameN = 0;
+function draw(ms) {
+  requestAnimationFrame(draw);
+  const dt = Math.min(.05, Math.max(0, (ms - lastT) / 1000)), t = ms / 1000; lastT = ms; frameN++;
+  if (!glStage.ok || !glStage.atlas) return;
+  const G = glStage, H = PANEL_H, W = PANEL_W; G.begin(STAGE_W, H, gbClamp(viewScale * (devicePixelRatio || 1), .3, 1));
+  for (const p of panels) {
+    const lane = testOn ? p.test : p.real, busy = lane.list.some(e => !e.done), ox = p.ox, D = deco[p.idx], k = Math.min(1, dt * .8);
+    p.calm += ((busy ? 0 : 1) - p.calm) * k; p.qrA += ((p.scene === 'qr' ? 1 : 0) - p.qrA) * Math.min(1, dt * 1.3);
+    G.haze(ox, 0, W, H, t + p.idx * 40, gbMix(1, .42, p.calm));
+    G.clip(ox, 0, W, H);
+    for (const m of D.ember) { m.y -= m.v * dt; if (m.y < -.02) { m.y = 1.02; m.x = Math.random(); } G.spark(ox + (m.x + .015 * Math.sin(t * .5 + m.p) + .006 * Math.sin(t * 1.7 + m.p * 2)) * W, m.y * H, m.r, (.32 + .3 * Math.sin(t * 2.1 + m.p)) * gbClamp(m.y * 4)); }
+    const small = (c, w, a, v) => { c.y -= v * dt; if (c.y < -.1) { c.y = 1.08; c.x = Math.random(); } if (a < .01) return; const x = ox + c.x * W + Math.sin(t * .35 + c.p) * 16, y = c.y * H; G.glow(x, y + w * .1, w * 1.5, a * .6); G.small(x, y, w, a, Math.sin(t * .5 + c.p) * .05, .9); };
+    for (const c of D.far) small(c, 12 + c.z * 52, gbMix(.62, .85, p.calm) * (.55 + .45 * c.z), .006 + c.z * .008);
+    for (const c of D.near) small(c, 80 + c.z * 120, p.calm * (.35 + .45 * c.z) * gbSmooth(.42, .72, c.y), .012 + c.z * .01); // 대기 화면에서는 아래쪽에 큰 풍등들도
+    if (p.qrA > .01) G.lantern({ x: ox + 802 + Math.sin(t * .4) * 8, y: 344 + Math.sin(t * .7) * 9 + (1 - p.qrA) * -520, w: 392, rot: Math.sin(t * .6) * .02, lit: 1, flick: gbFlick(t), alpha: p.qrA });
+    drawLane(G, p, lane, t, dt);
+    G.noClip();
+  }
+  for (let i = trail.length - 1; i >= 0; i--) { const s = trail[i]; s.l -= dt / s.d; if (s.l <= 0) { trail.splice(i, 1); continue; } s.vy += (s.ay - s.vy) * dt * .8; s.vx += Math.sin(t * 2 + s.p) * 30 * dt; s.x += s.vx * dt; s.y += s.vy * dt; G.spark(s.x, s.y, s.r, Math.sin(Math.min(1, (1 - s.l) * 6) * 1.57) * s.l); }
+  G.flush();
+}
+function spill(x, y, w, n) { for (let i = 0; i < n && trail.length < 700; i++) trail.push({ x: x + (Math.random() - .5) * w * .6, y: y + w * (.5 + Math.random() * .2), vx: (Math.random() - .5) * 70, vy: 30 + Math.random() * 90, ay: -60 - Math.random() * 90, r: 4 + Math.pow(Math.random(), 3) * 13, d: 1.6 + Math.random() * 2.6, l: 1, p: Math.random() * 6.28 }); }
+function drawLane(G, p, lane, t, dt) {
+  layout(lane); const now = performance.now();
+  for (const e of [...lane.list]) {
+    if (e.leaveAt && now >= e.leaveAt && !e.done) e.finish();
+    if (e.done) { const T = (now - e.gone) / 1000; e.vy += (-520 - e.vy) * dt * .9; e.y += e.vy * dt; e.x += (e.vx *= 1 - dt) * dt; e.w = Math.max(120, e.w - e.w * .22 * dt); if (e.y < -e.w * .8 || T > 9) { dispose(e); continue; } }
+    else { const on = e === lane.main, om = on ? 1.9 : 1.25; // 임계 감쇠 스프링: 부드럽게 출발해 흔들림 없이 멈춤
+      ['x', 'y', 'w'].forEach((q, i) => { const v = 'v' + q; e[v] += (om * om * (e.t[i] - e[q]) - 2 * om * e[v]) * dt; e[q] += e[v] * dt; }); }
+    e.a = Math.min(1, e.a + dt * 1.2); e.dim += ((e === lane.main ? 1 : .86) - e.dim) * dt;
+    if (e === lane.main && e.vy < -40 && !e.done && Math.random() < dt * 60) spill(p.ox + e.x, e.y, e.w, 1 + Math.round(-e.vy / 300));
+  }
+  // 뒤쪽(작은 것)부터 그리고 가운데 풍등을 맨 앞에
+  for (const e of [...lane.list].sort((a, b) => (a === lane.main) - (b === lane.main) || a.w - b.w)) {
+    const big = e.w > 330; if (big && e.front.c.width < 768) { e.front.resize(768); e.fresh = true; }
+    if (e.fresh || (!e.isPhoto && (big || (frameN + e.n) % 3 === 0))) { e.front.paint(e.src, !e.it.rear && !e.test); e.fresh = false; }
+    const s = e.w / 612; G.lantern({ x: p.ox + e.x + Math.sin(t * .5 + e.ph) * (5 + 5 * s), y: e.y + Math.sin(t * .8 + e.ph * 2) * (6 + 5 * s), w: e.w, rot: Math.sin(t * .62 + e.ph) * .022 + gbClamp(e.vx / 9000, -.05, .05), lit: 1, flick: gbFlick(t, e.ph) * e.dim, alpha: e.a, front: e.front, glow: .8 + .2 * s });
   }
 }
 
-// ===== 동시 송출 창 =====
-// 창 개수별 배치: 검수 콘솔 「배치」에서 고른 후보 (GB_LAYOUTS — 콘솔과 공통 정의)
-let layoutSel = gbLayoutSel({});
-let shuffleOn = false; // 검수 콘솔 「레이아웃 셔플」: 켜면 20초마다 새 배치로 (창은 새 자리로 미끄러져 이동)
-const slotsFor = (n, side) => n <= 1 ? GB_LAYOUTS[1].full.a : shuffleOn ? gbShuffleLayout(n, side) : GB_LAYOUTS[n][layoutSel[n]].a;
-function fitCardMsg(el, text, w) {
-  el.textContent = text || ''; if (!text) return;
-  const maxW = w - 80; el.style.width = maxW + 'px'; el.style.right = 'auto'; // 목표 칸 폭 기준으로 맞춤 (이동 중 크기와 무관)
-  let size = Math.round(Math.min(140, w * .13)); el.style.fontSize = size + 'px';
-  while (size > 40 && (el.scrollWidth > maxW || el.offsetHeight > size * 2 + 6)) { size -= 4; el.style.fontSize = size + 'px'; }
-}
-function spawnCard(p, it) {
-  clearTimeout(p.scT);
-  if (!p.cards.length) { p.el.classList.add('multi'); setForm(p, 'full'); }
-  const el = document.createElement('div'); el.className = 'mc';
-  el.innerHTML = '<video muted playsinline></video><img alt=""><div class="shade"></div><div class="mm"></div>';
-  p.cardsEl.append(el);
-  const now = performance.now(), last = p.cards[p.cards.length - 1];
-  const c = { el, it, born: now, leaving: 0, ph: Math.random() * 6.28, ph2: Math.random() * 6.28, ph3: Math.random() * 6.28, r: null, fitW: 0 };
-  const url = ready.get(it.id); ready.delete(it.id);
-  const video = el.querySelector('video'), img = el.querySelector('img');
-  const isPhoto = String(it.mime || '').startsWith('image');
-  if (it.rear) el.classList.add('rear');
-  let guard, done = false;
-  const air = { id: it.id, isPhoto, start: 0, done: false, wantEnd: false, remote: false, test: !!it.test };
-  onAir.set(it.id, air);
-  const show = () => { air.start = performance.now(); el.classList.add('shown'); setTimeout(() => cardBurst(p, c), 500); };
-  const finish = () => {
-    if (done) return; done = true; air.done = true; clearTimeout(guard);
-    c.leaving = performance.now();
-    if (!air.remote && !it.test) Relay.setStatus(it.id, 'played', p.side).catch(() => {}); // → 중간지점에서 즉시 파기 (콘솔에서 내린 건 이미 처리됨)
-    if (!PREVIEW && !it.test) { played++; lights++; try { localStorage.setItem(LS_KEY, lights); } catch (e) {} }
-    setTimeout(() => { // 다 줄어든 뒤에 빠져서, 남은 창이 그 자리를 채움 (겹치지 않게)
-      el.remove(); video.removeAttribute('src'); video.load(); img.removeAttribute('src'); URL.revokeObjectURL(url);
-      if (onAir.get(it.id) === air) onAir.delete(it.id);
-      p.cards.splice(p.cards.indexOf(c), 1);
-      if (!p.cards.length) { p.el.classList.remove('multi'); replayIdleText(p); }
-      schedule();
-    }, 1000);
-  };
-  if (isPhoto) {
-    el.classList.add('photo'); img.onload = () => { show(); clearTimeout(guard); }; // 내려가는 시점은 머무는 시간 타이머가 정함
-    img.onerror = finish; img.src = url; guard = setTimeout(() => { if (!air.start) finish(); }, 5000);
-  } else {
-    video.src = url; const start = () => video.play().catch(() => {});
-    video.onloadeddata = () => { clearTimeout(guard); show(); start(); };
-    video.onended = () => { if (shouldEnd(air)) finish(); else { video.currentTime = 0; start(); } }; // 한 바퀴마다 계속 띄울지 확인
-    guard = setTimeout(() => { if (!air.start) finish(); }, 15000); // 영상이 안 열리면 건너뜀
-  }
-  c.finish = finish; air.finish = finish;
-  p.cards.push(c); p.lastSpawn = now;
-  if (!it.test) Relay.setStatus(it.id, 'playing', p.side).catch(() => {});
-  preload();
-}
-function cardBurst(p, c) {
-  const i = panels.indexOf(p), ox = i * PANEL_W;
-  for (let k = 0; k < 60; k++) { const a = Math.random() * 6.28, sp = (Math.random() * 6 + 2) * S;
-    const cx = c.r ? c.r[0] + c.r[2] / 2 : 540, cy = c.r ? c.r[1] + c.r[3] / 2 : 900;
-    sparks.push({ x: ox + cx * S, y: cy * S, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, life: 1, r: (Math.random() * 4 + 2) * S, c: Math.random() < .5 ? '22,115,255' : '57,184,255' }); }
-}
-const smooth = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
-let lastCT = performance.now();
-(function cardsTick(now) {
-  const dt = Math.min(.05, (now - lastCT) / 1000), t = now / 1000; lastCT = now;
-  for (const p of panels) for (const list of [p.cards, p.tcards]) {
-    if (!list.length) continue;
-    const n = Math.min(GB_MAX, list.length), L = slotsFor(n, p.side);
-    list.forEach((c, slot) => {
-      const tr = L[Math.min(slot, L.length - 1)], age = (now - c.born) / 1000;
-      if (!c.r) c.r = tr.slice(); // 처음엔 자기 칸에서 바로 시작
-      const k = Math.min(1, dt * 6); // 칸이 바뀌면 빠르게 미끄러져 재배치 (겹치는 순간 최소화)
-      for (let q = 0; q < 4; q++) c.r[q] += (tr[q] - c.r[q]) * k;
-      if (Math.abs(c.fitW - tr[2]) > 4) { c.fitW = tr[2]; fitCardMsg(c.el.querySelector('.mm'), c.it.message || '', tr[2]); }
-      const ap = smooth(.55, 1.35, age), lv = c.leaving ? smooth(0, .8, (now - c.leaving) / 1000) : 0;
-      // 칸 안에서만 숨 쉬듯: 밝기·크기가 창마다 다른 주기로 오르내림 (서로 겹치지 않음)
-      const cyc = .5 + .5 * Math.sin(t * .5 + c.ph) * Math.cos(t * .21 + c.ph2), d = 1 + (cyc - 1) * smooth(.5, 3.5, age);
-      const sc = (.94 + .06 * d) * (.3 + .7 * ap) * (1 - .75 * lv);
-      const el = c.el.style;
-      el.left = c.r[0].toFixed(1) + 'px'; el.top = c.r[1].toFixed(1) + 'px'; el.width = c.r[2].toFixed(1) + 'px'; el.height = c.r[3].toFixed(1) + 'px';
-      el.transform = `scale(${sc.toFixed(4)})`; el.opacity = (ap * (1 - lv)).toFixed(3);
-      el.filter = `brightness(${(.8 + .2 * d).toFixed(3)})`; el.borderRadius = (44 + (1 - ap) * 300).toFixed(0) + 'px';
-    });
-  }
-  requestAnimationFrame(cardsTick);
-})(performance.now());
-
-function play(p, it) {
-  p.busy = true; p.item = it; clearTimeout(p.scT);
-  const url = ready.get(it.id); ready.delete(it.id);
-  setMessage(p, it.message || '');
-  const isPhoto = String(it.mime || '').startsWith('image');
-  p.el.classList.toggle('rear', !!it.rear);
-  const air = { id: it.id, isPhoto, start: 0, done: false, wantEnd: false, remote: false, test: !!it.test, finish: () => finish() };
-  onAir.set(it.id, air);
-  const goLive = () => { air.start = performance.now(); p.el.classList.add('live'); soften(p, 800); setTimeout(() => burst(p), 900); };
-  let guard;
-  if (isPhoto) { // 사진: 천천히 다가가는 연출로 일정 시간 표시
-    p.el.classList.add('isPhoto');
-    p.img.onload = () => { goLive(); clearTimeout(guard); }; // 내려가는 시점은 머무는 시간 타이머가 정함
-    p.img.onerror = () => finish();
-    p.img.src = url;
-    guard = setTimeout(() => { if (!air.start) finish(); }, 5000);
-  } else {
-    p.el.classList.remove('isPhoto');
-    p.video.src = url;
-    const start = () => p.video.play().catch(() => {});
-    p.video.onloadeddata = () => { clearTimeout(guard); goLive(); start(); };
-    p.video.onended = () => { if (shouldEnd(air)) finish(); else { p.video.currentTime = 0; start(); } }; // 한 바퀴마다 계속 띄울지 확인
-    guard = setTimeout(() => { if (!air.start) finish(); }, 15000); // 영상이 안 열리면 건너뜀
-  }
-  if (!it.test) Relay.setStatus(it.id, 'playing', p.side).catch(() => {});
-  let doneOnce = false;
-  function finish() {
-    if (doneOnce) return; doneOnce = true; air.done = true;
-    clearTimeout(guard);
-    p.el.classList.add('out'); p.el.classList.remove('soft');
-    if (!air.remote && !it.test) Relay.setStatus(it.id, 'played', p.side).catch(() => {}); // → 중간지점에서 즉시 파기 (콘솔에서 내린 건 이미 처리됨)
-    if (!it.test) played++;
-    if (!PREVIEW && !it.test) { lights++; try { localStorage.setItem(LS_KEY, lights); } catch (e) {} } // 송출 수 기록만 (화면 표시 없음)
-    setTimeout(() => {
-      p.el.classList.remove('live', 'out', 'isPhoto'); replayIdleText(p);
-      p.video.removeAttribute('src'); p.video.load(); p.img.removeAttribute('src');
-      URL.revokeObjectURL(url);
-      if (onAir.get(it.id) === air) onAir.delete(it.id);
-      p.busy = false; p.item = null;
-      schedule();
-    }, 1300);
-  }
-  preload();
-}
-
-// ===== 테스트 칸 (검수 콘솔 「테스트 칸」): 실제 참여자 없이 동시 송출 칸·배치를 확인하는 샘플 칸
-// 이 화면 안에서만 만들어 그리고(서버에 올리거나 상태를 바꾸지 않음), 끄면 바로 내려감. 외벽과 미리보기가 같은 규칙으로 그림
-let testOn = false, testT0 = 0;
-const TEST_MSGS = ['새해 복 많이 받으세요', '올해도 건강하게!', '우리 가족 사랑해요', '꿈을 향해 한 걸음 더', '모두 행복한 한 해 되세요', '2027 화이팅', '고마운 마음 전해요', '웃음 가득한 새해', '함께라서 든든해요', '소원 성취하세요'];
-const TEST_HUES = [214, 196, 262, 168, 330, 28, 48, 140, 290, 6];
+// ===== 테스트 풍등 (검수 콘솔 「테스트 풍등」): 실제 참여자 없이 연출·개수를 확인하는 샘플
+// 이 화면 안에서만 만들어 그리고(서버에 올리거나 상태를 바꾸지 않음), 켜 둔 동안 실제 풍등은 잠시 가려짐(머무는 시간도 멈춤). 끄면 그대로 다시 보임
+const TEST_MSGS = ['새해 복 많이 받으세요', '올해도 건강하게!', '우리 가족 사랑해요', '꿈을 향해 한 걸음 더', '모두 행복한 한 해', '2027 화이팅', '고마운 마음 전해요', '웃음 가득한 새해', '함께라서 든든해요', '소원 성취하세요'];
 const testImgs = [];
 function testImg(k) {
   if (testImgs[k]) return testImgs[k];
-  const cv = document.createElement('canvas'); cv.width = 540; cv.height = 960; const g = cv.getContext('2d'), h = TEST_HUES[k % 10];
-  const gr = g.createLinearGradient(0, 0, 540, 960); gr.addColorStop(0, `hsl(${h},80%,58%)`); gr.addColorStop(1, `hsl(${(h + 40) % 360},75%,32%)`);
-  g.fillStyle = gr; g.fillRect(0, 0, 540, 960);
-  g.strokeStyle = 'rgba(255,255,255,.35)'; g.lineWidth = 6; g.setLineDash([24, 18]); g.strokeRect(20, 20, 500, 920);
-  g.fillStyle = '#fff'; g.textAlign = 'center'; g.textBaseline = 'middle';
-  g.font = '900 230px sans-serif'; g.fillText(String(k + 1), 270, 420);
-  g.font = '800 64px sans-serif'; g.fillText('TEST', 270, 600);
-  return (testImgs[k] = cv.toDataURL('image/png'));
+  const cv = document.createElement('canvas'); cv.width = 540; cv.height = 960; const g = cv.getContext('2d'), h = [28, 12, 40, 350, 20, 48, 5, 34, 340, 24][k];
+  const gr = g.createLinearGradient(0, 0, 540, 960); gr.addColorStop(0, `hsl(${h},52%,46%)`); gr.addColorStop(1, `hsl(${h - 14},60%,16%)`); g.fillStyle = gr; g.fillRect(0, 0, 540, 960);
+  g.fillStyle = 'rgba(255,246,228,.94)'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.font = '900 210px sans-serif'; g.fillText(String(k + 1), 270, 460); g.font = '700 44px sans-serif'; g.fillText('TEST', 270, 300);
+  return (testImgs[k] = cv);
 }
-// 테스트 칸은 실제 메시지 위에 덮는 별도 층(.tlayer)에만 그림 — 실제 메시지는 그대로 둔 채 잠시 가려지고(머무는 시간도 멈춤),
-// 끄면 층을 걷어 내서 원래 벽·순서·영상 그대로 다시 보임. 서버에는 아무것도 보내지 않음
-function syncTest() {
-  const now = performance.now();
-  for (const p of panels) {
-    const want = !testOn ? 0 : multiMode === '1' ? 1 : multiMode === 'auto' ? 4 : wallCap(); // 자동일 땐 4칸으로 보여 줌
-    while (p.tcards.length > want) p.tcards.pop().el.remove();
-    while (p.tcards.length < want) {
-      const k = p.tcards.length, el = document.createElement('div');
-      el.className = 'mc photo rear shown';
-      el.innerHTML = '<img alt=""><div class="shade"></div><div class="mm"></div>';
-      el.querySelector('img').src = testImg(k);
-      p.tlayer.append(el);
-      p.tcards.push({ el, it: { message: TEST_MSGS[(k + (p.side === panels[0].side ? 0 : 3)) % 10] }, born: now, leaving: 0, ph: Math.random() * 6.28, ph2: Math.random() * 6.28, r: null, fitW: 0 });
-    }
-    p.el.classList.toggle('testing', want > 0);
-  }
+function testTick() { // 테스트 중에는 4초마다 하나씩 띄워 개수·교대를 보여 줌
+  if (!testOn || !glStage.ok) return; const now = performance.now();
+  for (const p of panels) { if (now - p.testT < (p.test.list.length ? 4200 : 0) || (p.idx && !p.testT && now - testT0 < 1500)) continue; p.testT = now; const k = p.testN++ % 10;
+    const e = makeLantern({ id: 'test', message: TEST_MSGS[k], test: true }, testImg(k), true); admit(p, p.test, e, false); }
 }
+setInterval(testTick, 300);
 function setTest(on) {
-  if (on === testOn) return;
-  const now = performance.now(), vids = panels.flatMap(p => [p.video, ...p.cards.map(c => c.el.querySelector('video'))]);
-  testOn = on;
-  if (on) { testT0 = now; vids.forEach(v => v.pause()); } // 가려진 동안 영상은 멈춤
-  else {
-    const gap = now - testT0;
-    for (const e of onAir.values()) if (e.start) e.start += gap; // 가려져 있던 시간만큼 머무는 시간을 뒤로 미룸
-    vids.forEach(v => { if (v.getAttribute('src')) v.play().catch(() => {}); });
-  }
-  syncTest();
-  if (!on) { schedule(); if (PREVIEW) previewPoll(); }
+  if (on === testOn) return; const now = performance.now(); testOn = on;
+  const vids = [...onAir.values()].filter(e => !e.isPhoto && !e.done).map(e => e.src);
+  if (on) { testT0 = now; panels.forEach(p => { p.testT = 0; }); vids.forEach(v => v.pause()); }
+  else { for (const e of onAir.values()) if (e.start) { e.start += now - testT0; e.mainT += now - testT0; } // 가려져 있던 시간만큼 머무는 시간을 뒤로 미룸
+    vids.forEach(v => v.play().catch(() => {}));
+    for (const p of panels) { p.test.list.forEach(e => glStage.free(e.front)); p.test = { list: [], main: null }; } }
+  syncScene(); if (!on) { schedule(); if (PREVIEW) previewPoll(); }
 }
 
 // ===== 외벽 화면 상태 알림: 버전·지금 띄운 메시지를 운영 설정(wall_seen)에 남김 → 검수 콘솔이 '예전 버전/꺼짐/외벽에 없음'을 알려 줌
@@ -1093,27 +895,21 @@ function reportSeen(force) {
 }
 setInterval(() => reportSeen(false), 1500);
 // ===== 미리보기 모드: 송출 중(playing) 목록을 벽(side)별로, 송출 시작 순서대로 따라 그림 =====
-let pvBusy = false;
+let pvBusy = false, pvFirst = true;
 async function previewPoll() {
-  if (pvBusy) return; pvBusy = true;
+  if (pvBusy || !glStage.ok || !glStage.atlas) return; pvBusy = true;
   try {
-    const items = (await Relay.list('playing')).sort((a, b) => (a.updatedAt || a.createdAt) - (b.updatedAt || b.createdAt));
-    const alive = new Set(items.map(x => x.id));
-    for (const e of onAir.values()) if (!e.done && !e.test && !alive.has(e.id)) { e.remote = true; e.finish(); } // 외벽에서 내려간 것
+    const items = (await Relay.list('playing')).sort((a, b) => (a.updatedAt || a.createdAt) - (b.updatedAt || b.createdAt)), alive = new Set(items.map(x => x.id));
+    for (const e of onAir.values()) if (!e.done && !alive.has(e.id)) { e.remote = true; e.finish(); } // 외벽에서 내려간 것
     for (const it of items) {
-      if (onAir.has(it.id) || loading.has(it.id)) continue;
-      const p = panels.find(q => q.side === it.side) || panels[0];
-      const n = items.filter(x => (x.side || panels[0].side) === p.side).length;
-      const big = multiMode === '1' || (multiMode === 'auto' && n <= 1 && !p.cards.length);
-      if (testOn || p.busy || (big && p.cards.length)) continue; // 테스트 칸 표시 중이거나 앞 메시지가 내려가는 중이면 다음 확인 때
-      loading.add(it.id);
-      Relay.getFile(it.id).then(blob => {
-        if (p.busy || (big && p.cards.length)) return;
-        ready.set(it.id, URL.createObjectURL(blob));
-        big ? play(p, it) : spawnCard(p, it);
-      }).catch(e => { lastErr = e.message; }).finally(() => loading.delete(it.id));
+      if (onAir.has(it.id)) continue;
+      const p = panels.find(q => q.side === it.side) || panels[0]; it.resume = true;
+      try { ready.set(it.id, URL.createObjectURL(await Relay.getFile(it.id))); } catch (e) { lastErr = e.message; continue; }
+      for (let i = 0; i < 100 && p.loading; i++) await new Promise(r => setTimeout(r, 50));
+      spawn(p, it, pvFirst);
     }
-    lastErr = '';
+    for (const p of panels) { const live = p.real.list.filter(e => !e.done); if (live.length && !p.real.main && !p.loading) recall(live.sort((a, b) => b.start - a.start)[0]); }
+    pvFirst = false; lastErr = '';
   } catch (e) { lastErr = e.message; }
   pvBusy = false;
 }
@@ -1124,16 +920,25 @@ addEventListener('keydown', e => {
   if (k === 'f') document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen();
   if (k === 'd') hud.style.display = hud.style.display === 'block' ? 'none' : 'block';
   if (k === 'p') { paused = !paused; if (!paused) poll(); }
-  if (k === 'r' && e.shiftKey) { lights = 0; try { localStorage.setItem(LS_KEY, 0); } catch (err) {} renderLights(false); } // Shift+R: 모인 빛 초기화
+  if (k === 'r' && e.shiftKey) { lights = 0; try { localStorage.setItem(LS_KEY, 0); } catch (err) {} } // Shift+R: 송출 수 초기화
 });
 setInterval(() => {
-  hud.textContent = `v${GB_BUILD}  mode: ${Relay.mode}${paused ? '  [일시정지]' : ''}  multi: ${multiMode}(cap ${wallCap()}) hold: ${holdMode} pin: ${pins.size} layout: ${shuffleOn ? 'SHUFFLE' : Object.values(layoutSel).join('/')}${testOn ? '  [TEST 칸]' : ''}  lights: ${lights} (Shift+R 초기화)\nreview: ${reviewOff ? 'OFF(바로 송출)' : 'ON'}  queue: ${queue.length}  pending: ${pendingList.length}  ready: ${ready.size}  played: ${played}\n` +
-    panels.map(p => `${p.side}: ${p.item ? '#' + p.item.id : p.cards.length ? p.cards.length + '창' : '-'}`).join('  ') + (lastErr ? `\nerr: ${lastErr}` : '');
+  hud.textContent = `v${GB_BUILD}  mode: ${Relay.mode}${paused ? '  [일시정지]' : ''}  multi: ${multiMode}(cap ${wallCap()}) hold: ${holdMode} pin: ${pins.size} qr: ${gbQr(cfg)} intake: ${cfg.intake}${testOn ? '  [TEST 풍등]' : ''}  lights: ${lights} (Shift+R 초기화)\nreview: ${reviewOff ? 'OFF(바로 송출)' : 'ON'}  queue: ${queue.length}  pending: ${pendingList.length}  ready: ${ready.size}  played: ${played}\n` +
+    panels.map(p => `${p.side}: ${p.real.main ? '#' + p.real.main.id + ' +' + (p.real.list.length - 1) : p.real.list.length || '-'}`).join('  ') + (lastErr ? `\nerr: ${lastErr}` : '');
 }, 500);
 
-function applyReview(c) { const was = reviewOff; reviewOff = (c && c.review_mode) === 'off'; if (reviewOff && !was) poll(); applyMulti(c); checkReload(c); }
-function applyMulti(c) { setTest((c && c.wall_test) === 'on');
-  shuffleOn = (c && c.wall_shuffle) === 'on'; holdMode = gbHold(c); pins = new Set(gbPins(c)); layoutSel = gbLayoutSel(c); const v = String((c && c.wall_multi) || '1'); if (v !== multiMode) { multiMode = v; schedule(); } if (testOn) syncTest(); }
+function applyReview(c) {
+  cfg = Object.assign({ ...DEFAULT_CONFIG }, c); const was = reviewOff; reviewOff = cfg.review_mode === 'off'; if (reviewOff && !was) poll();
+  holdMode = gbHold(cfg); pins = new Set(gbPins(cfg)); multiMode = String(cfg.wall_multi || GB_MAX); setTest(cfg.wall_test === 'on');
+  if (!PREVIEW) for (const p of panels) if (p.real.list.length) trim(p.real);
+  syncScene(); schedule(); checkReload(cfg);
+}
+tickClock(); setInterval(tickClock, 500); setInterval(syncScene, 500);
+glStage.load(true).then(s => { // 그래픽 재료를 못 받았으면(네트워크 등) 잠시 뒤 다시 시도
+  if (!s.ok) { lastErr = '풍등 그래픽을 불러오지 못했어요'; setTimeout(() => location.reload(), 10000); return; }
+  requestAnimationFrame(draw); schedule(); if (PREVIEW) previewPoll();
+});
+glc.addEventListener('webglcontextlost', () => setTimeout(() => location.reload(), 1500)); // 그래픽 장치가 끊기면 새로고침해서 이어서 띄움
 // 검수 콘솔의 「송출 화면 새로고침」: wall_reload 값이 바뀌면 새로고침 (떠 있던 메시지는 다시 켜진 뒤 이어서 띄움)
 let reloadMark, reloading = false;
 async function checkReload(c) {

@@ -2,168 +2,119 @@
 <html lang="ko">
 <head>
 <meta charset="UTF-8">
-<title>검수 콘솔 · 우리 새해 방명록 · 2027 새해, 우리는 해</title>
+<title>검수 콘솔 · 우리 새해 풍등제 · 2027 새해, 우리는 해</title>
 <style>
   @font-face { font-family:"Wooridaum"; font-weight:700; src:url(assets/fonts/WooridaumB.woff2) format("woff2"); font-display:swap; }
-  :root { --blue:#1673ff; --sky:#39b8ff; --cyan:#19c3ff; --ink:#0a1a33; --muted:#5a6b80; --line:#e3ebf4; --red:#ff4d5e;
+  :root { --gold:#ffc65c; --gold2:#f6ab3a; --cream:#fff6e4; --soft:#d9c4a0; --muted:#a08c6c; --line:rgba(255,206,130,.24); --panel:rgba(30,20,12,.86); --ink:#22130a; --red:#ff7a66;
     --mono:ui-monospace,"SF Mono",Menlo,Consolas,monospace; --spring:cubic-bezier(.68,-0.18,.22,1.18); }
   * { box-sizing:border-box; }
-  body { margin:0; min-height:100vh; color:var(--ink); background:linear-gradient(180deg,#ffffff 0%,#f3f9ff 60%,#e6f1ff 100%) fixed;
-    font-family:-apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Malgun Gothic","Noto Sans KR",sans-serif; }
-  .deco { position:fixed; left:-10vw; top:-62vw; width:120vw; height:80vw; border-radius:50%; pointer-events:none; z-index:0; opacity:.9;
-    background: radial-gradient(60% 60% at 35% 70%, rgba(255,255,255,.7), rgba(255,255,255,0) 60%), linear-gradient(135deg,#8fe6ff,#39b8ff 30%,#1673ff 65%,#0b5bd6);
-    box-shadow:0 30px 120px rgba(22,115,255,.3); }
-  header { position:sticky; top:0; z-index:2; display:flex; align-items:center; gap:14px; padding:18px 28px; color:#fff; }
-  .pill { font-family:"Wooridaum",sans-serif; font-weight:700; font-size:14px; padding:7px 14px 8px; border-radius:999px; border:1.5px solid #fff; }
-  header h1 { font-family:"Wooridaum",sans-serif; font-size:24px; margin:0 8px 0 4px; letter-spacing:-.02em; }
-  .stat { display:flex; align-items:baseline; gap:8px; padding:8px 14px; border-radius:999px; background:rgba(255,255,255,.18); backdrop-filter:blur(10px); font-size:13px; }
-  .stat b { font:700 20px/1 var(--mono); }
-  .mode { font:600 11px/1 var(--mono); letter-spacing:.12em; opacity:.8; }
-  .help { margin-left:auto; font-size:13px; padding:8px 14px; border-radius:999px; background:rgba(10,26,51,.55); backdrop-filter:blur(10px); }
-  kbd { font:700 12px/1 var(--mono); background:#fff; color:var(--blue); border-radius:6px; padding:4px 7px; margin:0 2px; }
-  main { position:relative; z-index:1; padding:26px 28px 40px; display:grid; grid-template-columns:repeat(auto-fill, minmax(230px, 1fr)); gap:18px; }
-  .card { position:relative; background:#fff; border-radius:24px; overflow:hidden; box-shadow:0 0 0 1px var(--line), 0 14px 40px rgba(22,115,255,.12);
-    animation: cIn .5s var(--spring); transition: transform .35s cubic-bezier(.6,0,.3,1), opacity .35s, box-shadow .3s; }
-  @keyframes cIn { from { transform:scale(.85) translateY(20px); opacity:0; } }
-  .card.focus { box-shadow:0 0 0 3px var(--blue), 0 18px 50px rgba(22,115,255,.3); }
-  .card.focus::before { content:"NEXT"; position:absolute; z-index:2; left:12px; top:12px; font:700 11px/1 var(--mono); letter-spacing:.14em; color:#fff;
-    background:linear-gradient(135deg,#39b8ff,#1673ff); padding:6px 9px; border-radius:999px; }
-  .card.ok-out { transform:translateY(-40px) scale(.9); opacity:0; }
-  .card.no-out { transform:scale(.8) rotate(-4deg); opacity:0; }
-  .card .media { width:100%; aspect-ratio:9/16; object-fit:cover; background:#0a1a33; display:block; transform:scaleX(-1); }
+  body { margin:0; min-height:100vh; display:flex; flex-direction:column; color:var(--cream); background:#0b0805; font-family:-apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Malgun Gothic","Noto Sans KR",sans-serif; }
+  .deco { position:fixed; inset:0; pointer-events:none; z-index:0; background:radial-gradient(60% 50% at 78% 96%, rgba(150,78,24,.55), transparent 70%), radial-gradient(46% 40% at 18% 100%, rgba(120,60,18,.38), transparent 70%), url(assets/lantern/sky.webp) 50% 0/cover; }
+  .deco::after { content:""; position:absolute; inset:0; background:rgba(8,6,4,.35); }
+  header { position:sticky; top:0; z-index:4; padding:18px 28px 14px; display:flex; flex-direction:column; gap:10px; background:linear-gradient(rgba(11,8,5,.96) 70%, rgba(11,8,5,0)); }
+  .hrow { display:flex; align-items:center; flex-wrap:wrap; gap:10px 12px; } .hrow > * { white-space:nowrap; flex-shrink:0; }
+  header h1 { font-family:"Wooridaum",sans-serif; font-size:28px; margin:0 12px 0 0; letter-spacing:-.02em; color:#ffe2a8; }
+  .stat, .mswitch, .seg, .help { min-height:42px; border-radius:999px; background:rgba(44,30,16,.8); box-shadow:0 0 0 1px var(--line) inset; color:var(--cream); font-size:14px; }
+  .stat { display:flex; align-items:center; gap:10px; padding:0 16px; } .stat b { font-size:21px; color:var(--gold); font-variant-numeric:tabular-nums; }
+  .mode { font-size:12px; color:var(--muted); }
+  .help { display:flex; align-items:center; gap:4px; margin-left:auto; padding:0 16px; font-size:13px; } @media (max-width:1240px) { .help { display:none; } }
+  kbd { font:700 12px/1 var(--mono); background:var(--gold); color:var(--ink); border-radius:6px; padding:5px 8px; margin:0 3px; }
+  .mswitch { display:flex; align-items:center; gap:10px; border:0; cursor:pointer; padding:0 9px 0 16px; font-weight:700; }
+  .mswitch:hover, .seg button:hover { background-color:rgba(255,206,130,.16); }
+  .mswitch .tg { position:relative; width:42px; height:24px; border-radius:999px; background:rgba(255,255,255,.2); transition:background .3s; }
+  .mswitch .tg::after { content:""; position:absolute; left:3px; top:3px; width:18px; height:18px; border-radius:50%; background:var(--cream); transition:transform .35s var(--spring); }
+  .mswitch.on { background:linear-gradient(#ffd27a,var(--gold2)); color:var(--ink); box-shadow:0 4px 20px rgba(255,170,60,.28); } .mswitch.on .tg { background:#8a4a10; } .mswitch.on .tg::after { transform:translateX(18px); }
+  .mswitch.warn { background:#c23b2c; color:#fff; box-shadow:0 4px 20px rgba(230,70,50,.35); }
+  .mswitch.rbtn { padding:0 16px; } .mswitch.rbtn .ic { font-size:16px; line-height:1; display:inline-block; transition:transform .6s var(--spring); } .mswitch.rbtn.armed { background:var(--gold); color:var(--ink); } .mswitch.rbtn.spin .ic { transform:rotate(360deg); }
+  .seg, .hold { display:flex; align-items:center; gap:2px; padding:4px 5px 4px 16px; font-weight:700; }
+  .seg > span, .hold > span { margin-right:8px; color:var(--soft); font-weight:500; }
+  .seg button, .hold button { border:0; background:transparent; color:var(--cream); font:inherit; min-width:32px; min-height:34px; padding:0 12px; border-radius:999px; cursor:pointer; transition:background .25s, color .25s; }
+  .seg button.on, .hold button.on { background:var(--gold); color:var(--ink); }
+  .seg .mn { min-width:28px; text-align:center; font-size:17px; color:var(--gold); font-variant-numeric:tabular-nums; }
+  button:focus-visible { outline:2px solid #fff; outline-offset:2px; }
+  main { position:relative; z-index:1; padding:22px 28px 30px; display:grid; grid-template-columns:repeat(auto-fill, minmax(236px, 1fr)); gap:20px; }
+  .card { position:relative; background:#1c130c; border-radius:24px; overflow:hidden; box-shadow:0 0 0 1.5px var(--line), 0 14px 40px rgba(0,0,0,.4); animation:cIn .5s var(--spring); transition:transform .35s cubic-bezier(.6,0,.3,1), opacity .35s, box-shadow .3s; }
+  @keyframes cIn { from { transform:scale(.9) translateY(16px); opacity:0; } }
+  .card.focus { box-shadow:0 0 0 3px var(--gold), 0 0 44px rgba(255,170,60,.38); }
+  .card.focus::before { content:"NEXT"; position:absolute; z-index:2; left:14px; top:14px; font-size:12px; font-weight:800; line-height:1; color:var(--ink); background:var(--gold); padding:7px 12px; border-radius:999px; }
+  .card.ok-out { transform:translateY(-60px) scale(.8); opacity:0; } .card.no-out { transform:scale(.86); opacity:0; }
+  .pic { position:relative; } .pic::after { content:""; position:absolute; left:0; right:0; bottom:0; height:34%; background:linear-gradient(rgba(28,19,12,0), #1c130c); pointer-events:none; }
+  .card .media { width:100%; aspect-ratio:9/14; object-fit:cover; object-position:50% 40%; background:#120b06; display:block; transform:scaleX(-1); }
   .card.rear .media, .ac.rear .th { transform:none; } /* 후면 카메라는 반전 없이 */
-  .kind { position:absolute; right:12px; top:12px; z-index:2; font:700 10px/1 var(--mono); letter-spacing:.12em; color:#fff; background:rgba(10,26,51,.55); padding:6px 8px; border-radius:999px; backdrop-filter:blur(8px); }
-  header > * { white-space:nowrap; flex-shrink:0; }
-  @media (max-width:1820px) { header .help { display:none; } }
-  .mswitch { display:flex; align-items:center; gap:10px; border:0; cursor:pointer; padding:8px 8px 8px 14px; border-radius:999px; background:rgba(255,255,255,.18); color:#fff; font-size:13px; font-weight:700; backdrop-filter:blur(10px); }
-  .mswitch .tg { position:relative; width:42px; height:24px; border-radius:999px; background:rgba(255,255,255,.35); transition:background .3s; }
-  .mswitch .tg::after { content:""; position:absolute; left:3px; top:3px; width:18px; height:18px; border-radius:50%; background:#fff; transition:transform .35s var(--spring); }
-  .mswitch.on { background:#fff; color:var(--blue); box-shadow:0 8px 24px rgba(10,26,51,.25); }
-  .mswitch.on .tg { background:linear-gradient(135deg,#39b8ff,#1673ff); }
-  .mswitch.on .tg::after { transform:translateX(18px); }
-  .mswitch.rbtn { padding:8px 14px; }
-  .seg { display:flex; align-items:center; gap:2px; padding:4px 4px 4px 14px; border-radius:999px; background:rgba(255,255,255,.18); color:#fff; font-size:13px; font-weight:700; backdrop-filter:blur(10px); }
-  .seg > span { margin-right:6px; }
-  .seg button { border:0; background:transparent; color:#fff; font:inherit; min-width:30px; padding:6px 9px; border-radius:999px; cursor:pointer; transition:background .25s, color .25s; }
-  .seg button:hover { background:rgba(255,255,255,.2); }
-  .seg button.on { background:#fff; color:var(--blue); box-shadow:0 6px 18px rgba(10,26,51,.25); }
-  .seg { position:relative; } .seg i.bar { width:1px; height:18px; background:rgba(255,255,255,.4); margin:0 4px; }
-  .seg #layBtn.open { background:#fff; color:var(--blue); }
-  /* 창 배치 고르기 (개수별 후보 4가지) */
-  .seg .mn { min-width:26px; text-align:center; font:700 15px/1 var(--mono); }
-  .seg .shuf.on { background:#fff; color:var(--blue); box-shadow:0 6px 18px rgba(10,26,51,.25); }
-  .layPanel { max-height:72vh; overflow:auto; }
-  .layRow { flex-wrap:wrap; } .layPanel .layRow .layOpt { flex:0 0 76px; }
-  .layPanel { position:absolute; top:calc(100% + 12px); left:0; z-index:20; display:none; width:min(780px, 92vw); padding:18px 20px 14px; border-radius:22px; background:#fff; color:var(--ink);
-    box-shadow:0 0 0 1px var(--line), 0 24px 60px rgba(10,26,51,.25); white-space:normal; cursor:default; }
-  .layPanel.on { display:block; animation: cIn .3s var(--spring); }
-  .layPanel h4 { margin:0 0 4px; font-size:15px; color:#0b1f3a; } .layPanel p { margin:0 0 12px; font-size:12px; font-weight:400; color:#5d6b82; }
-  .layRow { display:flex; align-items:flex-start; gap:12px; padding:10px 0; border-top:1px solid var(--line); }
-  .layRow > b { flex:none; width:44px; padding-top:40px; font-size:13px; color:#1673ff; }
-  .layPanel .layOpt { flex:1; min-width:0; display:flex; flex-direction:column; align-items:center; gap:7px; padding:8px 4px 9px; border:0; border-radius:14px;
-    background:transparent; box-shadow:none; cursor:pointer; font-size:11.5px; font-weight:500; line-height:1.3; color:#5d6b82; }
-  .layPanel .layOpt:hover { background:#eef4ff; }
-  .layPanel .layOpt.on { background:#e3edff; color:#1673ff; font-weight:700; box-shadow:inset 0 0 0 2px #1673ff; }
-  .lt { position:relative; width:54px; height:96px; border-radius:7px; background:#d8e4f7; overflow:hidden; }
-  .lt i { position:absolute; border-radius:3px; background:linear-gradient(160deg,#39b8ff,#1673ff); }
-  .lt::after { content:""; position:absolute; left:20%; right:20%; bottom:3%; height:3%; border-radius:2px; background:#9fb2cf; }
-  .mswitch.rbtn .ic { font-size:16px; line-height:1; display:inline-block; transition:transform .6s var(--spring); }
-  .mswitch.rbtn.armed { background:#fff; color:var(--blue); }
-  .mswitch.rbtn.spin .ic { transform:rotate(360deg); }
-  .mswitch.warn { background:#ff4d5e; color:#fff; box-shadow:0 8px 24px rgba(255,77,94,.35); }
-  .mswitch.warn .tg { background:rgba(255,255,255,.35); }
-  .offbox { grid-column:1/-1; display:flex; flex-direction:column; align-items:center; gap:14px; padding:100px 0; color:var(--muted); font-size:16px; text-align:center; }
-  .offbox b { font-size:26px; color:var(--ink); letter-spacing:-.02em; }
-  .offbox i { width:90px; height:90px; border-radius:26px; background:linear-gradient(135deg,#39b8ff,#1673ff); box-shadow:0 20px 60px rgba(22,115,255,.35); animation: breathe 2.6s ease-in-out infinite; }
-  .meta { padding:12px 14px 6px; }
-  .msg { font-family:"Wooridaum",sans-serif; font-size:17px; font-weight:700; min-height:22px; letter-spacing:-.01em; }
-  .time { font:500 11px/1.4 var(--mono); color:var(--muted); margin-top:5px; letter-spacing:.04em; }
-  .acts { display:flex; gap:8px; padding:8px 14px 14px; }
-  .acts button { flex:1; border:0; border-radius:999px; padding:12px; font-size:15px; font-weight:700; cursor:pointer; transition:transform .15s; }
-  .acts button:active { transform:scale(.95); }
-  .ok { color:#fff; background:linear-gradient(135deg,#39b8ff,#1673ff 60%); box-shadow:0 8px 20px rgba(22,115,255,.3); }
-  .no { color:var(--red); background:#fff; box-shadow:0 0 0 1.5px rgba(255,77,94,.5) inset; }
-  .empty { grid-column:1/-1; display:flex; flex-direction:column; align-items:center; gap:18px; padding:110px 0; color:var(--muted); font-size:16px; }
-  .empty i { width:90px; height:90px; border-radius:50%; background:radial-gradient(circle at 35% 30%, #fff 0, #c9f4ff 30%, #39b8ff 70%, #1673ff 100%);
-    box-shadow:0 20px 60px rgba(22,115,255,.35); animation: breathe 2.6s ease-in-out infinite; }
-  @keyframes breathe { 50% { transform:scale(.9); } }
-  .brandbar { position:fixed; left:28px; bottom:20px; z-index:3; display:flex; align-items:center; gap:14px; padding:10px 18px; border-radius:999px;
-    background:rgba(255,255,255,.85); backdrop-filter:blur(12px); box-shadow:0 0 0 1px var(--line), 0 10px 30px rgba(22,115,255,.12); }
-  .brandbar b { font-family:"Wooridaum",sans-serif; font-size:15px; color:#3aa8ff; letter-spacing:-.01em; }
-  .brandbar img { height:15px; display:block; } .brandbar img.sac { height:17px; }
-  .brandbar i { width:1px; height:14px; background:var(--ink); opacity:.22; }
-  main { padding-bottom:90px !important; }
-  /* 지금 외벽에: 송출 중인 메시지를 머무는 시간·고정·내리기로 관리 */
-  .air { position:relative; z-index:1; margin:22px 28px 0; padding:16px 18px 18px; border-radius:24px; background:rgba(255,255,255,.92); backdrop-filter:blur(12px);
-    box-shadow:0 0 0 1px var(--line), 0 14px 40px rgba(22,115,255,.12); }
+  .kind { position:absolute; right:14px; top:14px; z-index:2; font-size:12px; font-weight:700; line-height:1; color:var(--cream); background:rgba(20,12,6,.72); padding:7px 11px; border-radius:999px; }
+  .meta { position:relative; z-index:1; padding:6px 18px 4px; }
+  .msg { font-family:"Wooridaum",sans-serif; font-size:21px; font-weight:700; min-height:26px; letter-spacing:-.01em; }
+  .time { font-size:12.5px; line-height:1.4; color:var(--muted); margin-top:7px; }
+  .acts { display:flex; gap:8px; padding:14px 16px 18px; }
+  .acts button { flex:1; border:0; border-radius:999px; padding:14px 0; font-size:16px; font-weight:800; cursor:pointer; transition:transform .15s; } .acts button:active { transform:scale(.95); }
+  .ok { color:var(--ink); background:linear-gradient(#ffd27a,var(--gold2)); }
+  .no, .dropAll, .ac .down { color:var(--red); background:transparent; box-shadow:0 0 0 1.5px rgba(255,110,90,.65) inset; }
+  .no:hover, .dropAll:hover, .ac .down:hover { background:rgba(255,110,90,.14); }
+  .empty, .offbox { grid-column:1/-1; display:flex; flex-direction:column; align-items:center; gap:16px; padding:84px 0; color:var(--soft); font-size:16px; line-height:1.6; text-align:center; }
+  .offbox b { font-size:24px; color:var(--cream); }
+  .empty i, .offbox i { width:74px; height:100px; background:url(assets/lantern/small.webp) center/contain no-repeat; filter:drop-shadow(0 0 26px rgba(255,150,50,.5)); animation:floaty 4s ease-in-out infinite; } @keyframes floaty { 50% { transform:translateY(-8px); } }
+  .brandbar { position:relative; z-index:1; margin:auto auto 24px 28px; display:flex; align-items:center; gap:16px; padding:12px 20px; border-radius:999px; background:rgba(26,17,10,.92); box-shadow:0 0 0 1px var(--line) inset; }
+  .brandbar b { font-family:"Wooridaum",sans-serif; font-size:16px; color:var(--gold); letter-spacing:-.01em; } .brandbar img { height:17px; display:block; } .brandbar img.sac { height:19px; } .brandbar i { width:1px; height:15px; background:var(--cream); opacity:.3; }
+  /* 지금 외벽에: 송출 중인 풍등을 머무는 시간·고정·내리기로 관리 */
+  .air { position:relative; z-index:1; margin:6px 28px 0; padding:16px 18px 18px; border-radius:24px; background:var(--panel); box-shadow:0 0 0 1px var(--line) inset; }
   .airHd { display:flex; align-items:center; gap:12px; flex-wrap:wrap; }
-  .airHd > b { font-family:"Wooridaum",sans-serif; font-size:18px; letter-spacing:-.02em; }
-  .airHd .cnt { font:700 13px/1 var(--mono); color:#fff; background:linear-gradient(135deg,#39b8ff,#1673ff); padding:5px 9px; border-radius:999px; }
-  .hold { display:flex; align-items:center; gap:2px; padding:4px 4px 4px 14px; border-radius:999px; background:#eef4ff; font-size:13px; font-weight:700; color:var(--ink); }
-  .hold > span { margin-right:6px; color:var(--muted); }
-  .hold button { border:0; background:transparent; font:inherit; color:var(--ink); padding:6px 11px; border-radius:999px; cursor:pointer; }
-  .hold button:hover { background:#dde9ff; }
-  .hold button.on { background:var(--blue); color:#fff; box-shadow:0 6px 16px rgba(22,115,255,.3); }
-  .airHd .hint { font-size:12px; color:var(--muted); }
-  .wallSt { font-size:12px; font-weight:700; padding:6px 11px; border-radius:999px; background:#e7f8ee; color:#11804a; }
-  .wallSt.warn { background:#fff1e6; color:#c25400; } .wallSt.bad { background:#ffe8ea; color:#d0263a; }
-  .ac .gone2 { display:none; font-size:11px; font-weight:700; color:#c25400; } .ac.ghost { opacity:.6; } .ac.ghost .gone2 { display:block; }
-  .dropAll { margin-left:auto; border:0; cursor:pointer; font-size:13px; font-weight:700; padding:8px 14px; border-radius:999px; color:var(--red); background:#fff; box-shadow:0 0 0 1.5px rgba(255,77,94,.5) inset; }
-  .dropAll.armed { color:#fff; background:var(--red); }
-  .airList { display:flex; gap:12px; overflow-x:auto; padding:14px 2px 2px; }
-  .airEmpty { padding:14px 4px; font-size:14px; color:var(--muted); }
-  .ac { flex:none; display:flex; gap:12px; width:300px; padding:10px; border-radius:18px; background:#fff; box-shadow:0 0 0 1px var(--line); animation: cIn .4s var(--spring); transition:opacity .3s, transform .3s; }
-  .ac.pinned { box-shadow:0 0 0 2.5px var(--blue), 0 10px 26px rgba(22,115,255,.2); }
-  .ac.gone { opacity:0; transform:scale(.9); }
-  .ac .th { flex:none; width:62px; aspect-ratio:9/16; border-radius:10px; object-fit:cover; background:#0a1a33; transform:scaleX(-1); }
-  .ac .bd { flex:1; min-width:0; display:flex; flex-direction:column; gap:4px; }
-  .ac .am { font-family:"Wooridaum",sans-serif; font-size:15px; font-weight:700; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
-  .ac .at { font:500 11px/1.4 var(--mono); color:var(--muted); }
-  .ac .ab { display:flex; gap:6px; margin-top:auto; }
-  .ac .ab button { flex:1; border:0; border-radius:999px; padding:8px 6px; font-size:13px; font-weight:700; cursor:pointer; }
-  .ac .pin { color:var(--blue); background:#eef4ff; } .ac.pinned .pin { color:#fff; background:var(--blue); }
-  .ac .down { color:var(--red); background:#fff; box-shadow:0 0 0 1.5px rgba(255,77,94,.5) inset; }
+  .airHd > b { font-family:"Wooridaum",sans-serif; font-size:19px; letter-spacing:-.02em; }
+  .airHd .cnt { font-size:14px; font-weight:800; line-height:1; color:var(--ink); background:var(--gold); padding:6px 11px; border-radius:999px; }
+  .hold { border-radius:999px; background:rgba(255,206,130,.09); font-size:14px; }
+  .airHd .hint { flex:0 1 auto; font-size:13px; color:var(--muted); }
+  .wallSt { font-size:12.5px; font-weight:700; padding:7px 12px; border-radius:999px; background:rgba(120,200,140,.14); color:#a6e0b4; } .wallSt.warn { background:rgba(255,190,90,.16); color:#ffd08a; } .wallSt.bad { background:rgba(255,110,90,.16); color:#ff9c8b; }
+  .ac .gone2 { display:none; font-size:11.5px; font-weight:700; color:#ffb27a; } .ac.ghost { opacity:.6; } .ac.ghost .gone2 { display:block; }
+  .dropAll { margin-left:auto; border:0; cursor:pointer; font-size:14px; font-weight:700; padding:10px 16px; border-radius:999px; } .dropAll.armed { color:#fff; background:#c23b2c; }
+  .airList { display:flex; gap:12px; overflow-x:auto; padding:14px 2px 4px; } .airEmpty { padding:12px 4px 4px; font-size:14px; color:var(--muted); }
+  .ac { flex:none; display:flex; gap:12px; width:304px; padding:10px; border-radius:18px; background:rgba(255,206,130,.07); box-shadow:0 0 0 1px var(--line); animation:cIn .4s var(--spring); transition:opacity .3s, transform .3s; }
+  .ac.pinned { box-shadow:0 0 0 2px var(--gold); } .ac.gone { opacity:0; transform:scale(.9); }
+  .ac .th { flex:none; width:62px; aspect-ratio:9/16; border-radius:10px; object-fit:cover; background:#120b06; transform:scaleX(-1); }
+  .ac .bd { flex:1; min-width:0; display:flex; flex-direction:column; gap:4px; } .ac .am { font-family:"Wooridaum",sans-serif; font-size:16px; font-weight:700; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; } .ac .at { font-size:12px; line-height:1.4; color:var(--muted); }
+  .ac .ab { display:flex; gap:6px; margin-top:auto; } .ac .ab button { flex:1; border:0; border-radius:999px; padding:9px 6px; font-size:13px; font-weight:700; cursor:pointer; }
+  .ac .pin { color:var(--gold); background:rgba(255,206,130,.12); } .ac.pinned .pin { color:var(--ink); background:var(--gold); }
   /* 외벽 미리보기: 송출 화면(좌·우 벽)을 보기 전용으로 작게 띄움 */
-  .pv { position:fixed; right:24px; bottom:20px; z-index:8; width:var(--pvw,460px); border-radius:20px; overflow:hidden; background:#0a1a33;
-    box-shadow:0 0 0 1px rgba(255,255,255,.15), 0 24px 60px rgba(10,26,51,.4); display:none; animation: cIn .35s var(--spring); }
+  .pv { position:fixed; right:24px; bottom:20px; z-index:8; width:var(--pvw,460px); border-radius:20px; overflow:hidden; background:#1c130c; box-shadow:0 0 0 1px rgba(255,206,130,.4), 0 24px 60px rgba(0,0,0,.6); display:none; animation:cIn .35s var(--spring); }
   .pv.on { display:block; } .pv.big { --pvw:min(860px, calc(100vw - 48px)); }
-  .pvHd { display:flex; align-items:center; gap:8px; padding:9px 10px 9px 14px; color:#fff; font-size:13px; font-weight:700; }
-  .pvHd .dot { width:8px; height:8px; border-radius:50%; background:#ff4d5e; box-shadow:0 0 0 4px rgba(255,77,94,.25); animation: breathe 1.6s ease-in-out infinite; }
-  .pvHd small { font-weight:400; opacity:.65; } .pvHd .sp { flex:1; }
-  .pvHd button { border:0; cursor:pointer; color:#fff; background:rgba(255,255,255,.14); font-size:12px; font-weight:700; padding:6px 10px; border-radius:999px; white-space:nowrap; flex:none; } .pvHd #pvReload { font-size:15px; padding:4px 10px; }
-  .pvHd button:hover { background:rgba(255,255,255,.26); }
+  .pvHd { display:flex; align-items:center; gap:8px; padding:9px 10px 9px 14px; font-size:13px; font-weight:700; } .pvHd .dot { width:8px; height:8px; border-radius:50%; background:#ff6a3d; }
+  .pvHd small { font-weight:400; color:var(--muted); } .pvHd .sp { flex:1; }
+  .pvHd button { border:0; cursor:pointer; color:var(--cream); background:rgba(255,206,130,.16); font-size:12px; font-weight:700; padding:7px 11px; border-radius:999px; white-space:nowrap; flex:none; } .pvHd #pvReload { font-size:15px; padding:4px 10px; } .pvHd button:hover { background:rgba(255,206,130,.3); }
   .pv iframe { display:block; width:100%; aspect-ratio:2160/1920; border:0; background:#000; pointer-events:none; }
-  .toast { position:fixed; left:50%; bottom:24px; transform:translateX(-50%); z-index:9; background:var(--ink); color:#fff; padding:12px 18px; border-radius:999px; font-size:14px; opacity:0; transition:opacity .3s; }
-  .toast.on { opacity:1; }
+  .toast { position:fixed; left:50%; bottom:28px; transform:translateX(-50%); z-index:9; background:var(--cream); color:var(--ink); padding:13px 20px; border-radius:999px; font-size:14px; font-weight:600; opacity:0; pointer-events:none; transition:opacity .3s; } .toast.on { opacity:1; }
 </style>
 </head>
 <body>
 <div class="deco"></div>
 <header>
-  <h1>검수 콘솔</h1>
-  <span class="stat">검수 대기<b id="n-pending">0</b></span>
-  <span class="stat">송출 대기<b id="n-approved">0</b></span>
-  <button class="mswitch rbtn" id="wreload" title="외벽 송출 화면(송출 PC)을 원격으로 새로고침합니다. 실수 방지를 위해 두 번 눌러야 실행돼요"><span>송출 화면 새로고침</span><span class="ic">⟳</span></button>
-  <div class="seg" id="multiSeg" title="사람이 많을 때 한 벽에 여러 인사를 함께 띄워요 (벽마다 최대 10개). 자동은 대기 인원에 따라 벽마다 1~10개로 조절해요"><span>동시 송출</span><button data-step="-1" aria-label="하나 줄이기">−</button><b id="multiN" class="mn">1</b><button data-step="1" aria-label="하나 늘리기">＋</button><button data-v="auto">자동</button><i class="bar"></i><button id="layBtn" title="창이 2~10개일 때 벽에 놓이는 배치를 골라요">배치 ▾</button><button id="shufBtn" class="shuf" title="켜면 20초마다 크고 작은 칸이 섞인 새 배치로 바뀌어요 (창은 새 자리로 미끄러져 이동)">셔플</button><button id="testBtn" class="shuf" title="실제 참여자 없이 동시 송출 칸을 바로 확인해요. 켜면 지금 개수만큼 'TEST' 샘플 칸이 외벽에 채워지고, 끄면 바로 사라져요 (서버 기록·파기와 무관)">테스트 칸</button>
-    <div class="layPanel" id="layPanel"><h4>창 배치</h4><p>동시에 뜬 창 개수별로 외벽 배치를 골라요. 바꾸면 외벽에 바로 반영돼요 (재생 중인 창은 새 배치로 부드럽게 옮겨감).<br><b id="shufNote" style="color:#c25400;display:none">지금은 「셔플」이 켜져 있어서 아래 선택 대신 20초마다 배치가 자동으로 바뀌어요.</b></p><div id="layRows"></div></div></div>
-  <button class="mswitch" id="pvswitch" title="외벽 송출 화면이 지금 어떻게 보이는지(배치·문구 포함) 작은 창으로 확인해요. 보기 전용이라 송출에는 영향이 없어요"><span>외벽 미리보기</span><span class="tg"></span></button>
-  <button class="mswitch" id="rswitch" title="OFF로 두면 검수 없이 접수 즉시 외벽 송출 대기열로 넘어갑니다"><span id="rlabel">검수 ON</span><span class="tg"></span></button>
-  <button class="mswitch" id="mswitch" title="네트워크가 혼잡할 때 모든 폰을 사진 모드로만 촬영하게 합니다"><span id="mlabel">사진 전용 모드 OFF</span><span class="tg"></span></button>
-  <span class="mode" id="mode"></span>
-  <span class="help">NEXT 카드: <kbd>A</kbd> 승인 · <kbd>R</kbd> 반려(즉시 파기)</span>
+  <div class="hrow">
+    <h1>검수 콘솔</h1>
+    <span class="stat">검수 대기<b id="n-pending">0</b></span>
+    <span class="stat">송출 대기<b id="n-approved">0</b></span>
+    <button class="mswitch" id="iswitch" title="닫으면 새 참여를 받지 않아요. 폰에는 접수 마감 안내가 나오고 외벽 QR 안내도 내려가요. 이미 접수된 풍등은 그대로 검수·송출할 수 있어요"><span id="ilabel">접수 받는 중</span><span class="tg"></span></button>
+    <button class="mswitch" id="rswitch" title="OFF로 두면 검수 없이 접수 즉시 외벽 송출 대기열로 넘어갑니다"><span id="rlabel">검수 ON</span><span class="tg"></span></button>
+    <button class="mswitch" id="mswitch" title="네트워크가 혼잡할 때 모든 폰을 사진 모드로만 촬영하게 합니다"><span id="mlabel">사진 전용 모드 OFF</span><span class="tg"></span></button>
+    <span class="mode" id="mode"></span>
+    <span class="help">NEXT 카드: <kbd>A</kbd> 승인 · <kbd>R</kbd> 반려(즉시 파기)</span>
+  </div>
+  <div class="hrow">
+    <div class="seg" id="multiSeg" title="벽 한 면에 함께 떠 있는 풍등 수예요 (가운데 큰 풍등 1개 포함, 최대 10개). 넘으면 오래된 풍등부터 하늘로 날아가요. 자동은 대기 인원에 따라 1~10개로 조절해요"><span>벽마다 함께 띄우기</span><button data-step="-1" aria-label="하나 줄이기">−</button><b id="multiN" class="mn">10</b><button data-step="1" aria-label="하나 늘리기">＋</button><button data-v="auto">자동</button></div>
+    <div class="seg" id="qrSeg" title="자동: 왼쪽 벽에 떠 있는 풍등이 없을 때 QR 안내가 나와요. 켜기: 왼쪽 벽은 QR 안내만, 풍등은 오른쪽 벽에만 나와요. 끄기: QR 안내를 띄우지 않아요"><span>왼쪽 벽 QR 안내</span><button data-v="auto">자동</button><button data-v="on">켜기</button><button data-v="off">끄기</button></div>
+    <button class="mswitch" id="testBtn" title="실제 참여자 없이 외벽 연출을 확인해요. 켜면 TEST 풍등이 차례로 떠오르고, 끄면 바로 사라져요 (서버 기록·파기와 무관)"><span>테스트 풍등</span><span class="tg"></span></button>
+    <button class="mswitch" id="pvswitch" title="외벽 송출 화면이 지금 어떻게 보이는지 작은 창으로 확인해요. 보기 전용이라 송출에는 영향이 없어요"><span>외벽 미리보기</span><span class="tg"></span></button>
+    <button class="mswitch rbtn" id="wreload" title="외벽 송출 화면(송출 PC)을 원격으로 새로고침합니다. 실수 방지를 위해 두 번 눌러야 실행돼요"><span>송출 화면 새로고침</span><span class="ic">⟳</span></button>
+  </div>
 </header>
 <section class="air" id="air">
   <div class="airHd"><b>지금 외벽에</b><span class="cnt" id="n-air">0</span>
-    <div class="hold" id="holdSeg" title="승인된 메시지가 외벽에 머무는 시간이에요. 바꾸면 지금 떠 있는 것에도 바로 적용돼요"><span>머무는 시간</span><button data-v="10">10초</button><button data-v="30">30초</button><button data-v="60">1분</button><button data-v="keep">계속</button></div>
+    <div class="hold" id="holdSeg" title="풍등 하나가 벽 가운데에 크게 머무는 시간이에요. 다음 풍등이 오면 작아지며 뒤쪽 풍등들과 섞여요"><span>가운데 머무는 시간</span><button data-v="5">5초</button><button data-v="10">10초</button><button data-v="30">30초</button><button data-v="60">1분</button><button data-v="keep">계속</button></div>
     <span class="hint" id="holdHint"></span>
     <span class="wallSt" id="wallSt" title="외벽 송출 화면(송출 PC)이 보내는 신호예요">외벽 화면 확인 중…</span>
-    <button class="dropAll" id="dropAll" title="외벽에 떠 있는 메시지를 모두 내리고 파기해요. 실수 방지를 위해 두 번 눌러야 실행돼요">모두 내리기</button></div>
-  <div class="airList" id="airList"><div class="airEmpty">지금 외벽에 떠 있는 메시지가 없어요</div></div>
+    <button class="dropAll" id="dropAll" title="외벽에 떠 있는 풍등를 모두 내리고 파기해요. 실수 방지를 위해 두 번 눌러야 실행돼요">모두 내리기</button></div>
+  <div class="airList" id="airList"><div class="airEmpty">지금 외벽에 떠 있는 풍등가 없어요</div></div>
 </section>
-<main id="list"><div class="empty"><i></i>검수 대기 중인 영상이 없어요</div></main>
+<main id="list"><div class="empty"><i></i>검수를 기다리는 풍등이 없어요</div></main>
 <div class="toast" id="toast"></div>
 <div class="pv" id="pv"><div class="pvHd"><i class="dot"></i>외벽 미리보기 <small>왼쪽 벽 · 오른쪽 벽 (보기 전용)</small><span class="sp"></span><button id="pvReload" title="미리보기 화면만 새로고침해요 (외벽 송출 화면에는 영향 없음)">⟳</button><button id="pvSize">크게</button><button id="pvClose">닫기 ✕</button></div><div id="pvBox"></div></div>
-<div class="brandbar"><b>2027 새해, 우리는 해</b><i></i><img src="assets/ci_blue.png" alt="우리금융그룹"><i></i><img class="sac" src="assets/sac_color.png" alt="예술의전당"></div>
+<div class="brandbar"><b>2027 새해, 우리는 해</b><i></i><img class="sac" src="assets/sac_white.png" alt="예술의전당"><i></i><img src="assets/ci_white.png" alt="우리금융그룹"></div>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script>
@@ -184,6 +135,13 @@ const LOAD_N = 12, PLAY_N = 6;
 const recentBlobs = new Map(); // id → blob (최근 40개)
 function keepBlob(id, blob) { recentBlobs.set(id, blob); while (recentBlobs.size > 40) recentBlobs.delete(recentBlobs.keys().next().value); }
 
+// 승인하는 순간 왼쪽·오른쪽 벽을 정해 함께 저장 → 관객 폰에 「왼쪽/오른쪽 외벽에 나와요」를 미리 안내
+let cfg = { ...DEFAULT_CONFIG }, onWall = []; // 지금 승인 대기·송출 중인 목록
+const given = new Map(), firstSeen = new Map(); // given: 방금 승인해 아직 목록에 안 잡힌 것
+function nextSide(id) {
+  const side = gbNextSide([...onWall, ...given.values()], cfg);
+  given.set(id, { id, side, status: 'approved', updatedAt: Date.now() }); setTimeout(() => given.delete(id), 15000); return side;
+}
 async function refresh() {
   if (busy) { again = true; return; }
   // 실시간 알림이 연달아 와도 목록 전체를 다시 받는 건 1.5초에 한 번까지 (대기 목록이 길 때 데이터 사용량 절약)
@@ -193,16 +151,19 @@ async function refresh() {
   try {
     const items = await Relay.list('pending,approved,playing');
     const pending = items.filter(x => x.status === 'pending'), approved = items.filter(x => x.status === 'approved');
+    onWall = [...approved, ...items.filter(x => x.status === 'playing')]; for (const id of given.keys()) if (onWall.some(x => x.id === id)) given.delete(id);
     renderAir(items.filter(x => x.status === 'playing'));
     document.getElementById('n-pending').textContent = pending.length;
     document.getElementById('n-approved').textContent = approved.length;
     if (reviewOff) { // 검수 OFF: 들어오는 대로 자동 승인 (송출창이 꺼져 있어도 대기열로)
-      for (const p of pending) if (!autoOk.has(p.id)) { autoOk.add(p.id); Relay.setStatus(p.id, 'approved').catch(() => autoOk.delete(p.id)); }
+      // 보통은 외벽 화면이 먼저 승인하므로, 외벽이 꺼져 있을 때를 위해 5초 넘게 남아 있는 것만 여기서 승인
+      const now = Date.now(); for (const p of pending) { if (!firstSeen.has(p.id)) firstSeen.set(p.id, now); if (!autoOk.has(p.id) && now - firstSeen.get(p.id) > 5000) { autoOk.add(p.id); Relay.setStatus(p.id, 'approved', nextSide(p.id)).catch(() => autoOk.delete(p.id)); } }
+      for (const id of firstSeen.keys()) if (!pending.some(p => p.id === id)) firstSeen.delete(id);
       for (const id of [...cards.keys()]) removeCard(id);
       showOff(); return;
     }
     list.querySelector('.offbox')?.remove();
-    if (!cards.size && !list.querySelector('.empty') && !pending.length) list.innerHTML = '<div class="empty"><i></i>검수 대기 중인 영상이 없어요</div>';
+    if (!cards.size && !list.querySelector('.empty') && !pending.length) list.innerHTML = '<div class="empty"><i></i>검수를 기다리는 풍등이 없어요</div>';
     const ids = new Set(pending.map(p => p.id));
     for (const [id, c] of cards) if (!ids.has(id)) removeCard(id);
     for (const p of pending) if (!cards.has(p.id)) addCard(p);
@@ -221,8 +182,8 @@ function addCard(p) {
   const el = document.createElement('div');
   el.className = 'card' + (p.rear ? ' rear' : '');
   const isPhoto = String(p.mime || '').startsWith('image');
-  el.innerHTML = `${isPhoto ? '<img class="media" alt=""><span class="kind">PHOTO</span>' : '<video class="media" muted loop playsinline></video><span class="kind">VIDEO 5s</span>'}
-    <div class="meta"><div class="msg"></div><div class="time">${new Date(p.createdAt).toLocaleTimeString('ko-KR')} · #${p.id}</div></div>
+  el.innerHTML = `<div class="pic">${isPhoto ? '<img class="media" alt=""><span class="kind">사진</span>' : '<video class="media" muted loop playsinline></video><span class="kind">영상 5초</span>'}</div>
+    <div class="meta"><div class="msg"></div><div class="time">${new Date(p.createdAt).toLocaleTimeString('ko-KR')}</div></div>
     <div class="acts"><button class="ok">승인</button><button class="no">반려</button></div>`;
   el.querySelector('.msg').textContent = p.message || '(문구 없음)';
   el.querySelector('.ok').onclick = () => decide(p.id, 'approved');
@@ -245,7 +206,7 @@ function removeCard(id) {
   const c = cards.get(id); if (!c) return;
   if (c.url) URL.revokeObjectURL(c.url);
   c.el.remove(); cards.delete(id);
-  if (!cards.size) list.innerHTML = '<div class="empty"><i></i>검수 대기 중인 영상이 없어요</div>';
+  if (!cards.size) list.innerHTML = '<div class="empty"><i></i>검수를 기다리는 풍등이 없어요</div>';
 }
 function updateFocus() {
   let i = 0;
@@ -260,7 +221,7 @@ async function decide(id, status) {
   const c = cards.get(id); if (!c || c.leaving) return;
   c.leaving = true; c.el.classList.add(status === 'approved' ? 'ok-out' : 'no-out');
   setTimeout(() => { removeCard(id); updateFocus(); }, 350);
-  try { await Relay.setStatus(id, status); toast(status === 'approved' ? '승인 — 송출 대기열에 올렸어요' : '반려 — 영상을 바로 파기했어요'); }
+  try { const side = status === 'approved' ? nextSide(id) : ''; await Relay.setStatus(id, status, side); toast(side ? `승인했어요. ${side === 'L' ? '왼쪽' : '오른쪽'} 벽 대기열에 올렸어요` : '반려했어요. 보낸 영상·사진은 바로 파기했어요'); }
   catch (e) { toast('처리 실패: ' + e.message); }
   refresh();
 }
@@ -285,24 +246,22 @@ function renderReview(cfg) {
 }
 document.getElementById('rswitch').onclick = async () => {
   const next = reviewOff ? 'on' : 'off';
-  if (next === 'off' && !confirmOff()) return;
+  if (next === 'off' && !twice('review', '한 번 더 누르면 검수가 꺼지고 바로 송출돼요')) return;
   try { await Relay.setConfig('review_mode', next); renderReview({ review_mode: next });
     toast(next === 'off' ? '검수 없이 바로 송출해요 (대기 중이던 항목도 승인됨)' : '검수를 다시 시작해요'); }
   catch (e) { toast('전환 실패: ' + e.message + (STAFF_KEY ? '' : ' (스태프 키 필요)')); }
 };
-// 실수로 끄지 않도록 2초 안에 한 번 더 눌러야 OFF
-function confirmOff() {
-  if (confirmOff.armed) { confirmOff.armed = false; return true; }
-  confirmOff.armed = true; toast('한 번 더 누르면 검수가 꺼지고 바로 송출돼요');
-  setTimeout(() => confirmOff.armed = false, 2000); return false;
+// 실수로 누르지 않도록 2초 안에 한 번 더 눌러야 실행
+function twice(key, text) {
+  if (twice[key]) { clearTimeout(twice[key]); twice[key] = 0; return true; }
+  toast(text); twice[key] = setTimeout(() => { twice[key] = 0; }, 2000); return false;
 }
-
 // ---- 송출 화면 원격 새로고침 (2초 안에 두 번 눌러야 실행)
 (() => {
   const b = document.getElementById('wreload'); let armT = 0;
   b.onclick = async () => {
     if (!b.classList.contains('armed')) {
-      b.classList.add('armed'); toast('한 번 더 누르면 외벽 송출 화면을 새로고침해요 (떠 있던 메시지는 새로고침 뒤 그대로 다시 떠요)');
+      b.classList.add('armed'); toast('한 번 더 누르면 외벽 송출 화면을 새로고침해요 (떠 있던 풍등은 새로고침 뒤 그대로 다시 떠요)');
       clearTimeout(armT); armT = setTimeout(() => b.classList.remove('armed'), 2000); return;
     }
     b.classList.remove('armed'); clearTimeout(armT);
@@ -328,21 +287,18 @@ document.getElementById('mswitch').onclick = async () => {
     toast(next === 'photo' ? '모든 폰이 사진 모드로만 촬영해요' : '영상·사진 모두 촬영할 수 있어요'); }
   catch (e) { toast('전환 실패: ' + e.message + (STAFF_KEY ? '' : ' (스태프 키 필요)')); }
 };
-// ---- 동시 송출: 벽마다 동시에 띄울 창 수 (− 1~10 ＋ · 자동)
-let multiV = '1';
+// ---- 벽마다 함께 띄우기: 풍등 수 (− 1~10 ＋ · 자동)
+let multiV = '10';
 function renderMulti(cfg) {
-  multiV = String((cfg && cfg.wall_multi) || '1');
+  multiV = String((cfg && cfg.wall_multi) || GB_MAX);
   const auto = multiV === 'auto';
   document.getElementById('multiN').textContent = auto ? '–' : multiV;
   document.querySelector('#multiSeg > button[data-v="auto"]').classList.toggle('on', auto);
-  shufOn = (cfg && cfg.wall_shuffle) === 'on';
-  document.getElementById('shufBtn').classList.toggle('on', shufOn);
-  document.getElementById('shufNote').style.display = shufOn ? 'inline' : 'none';
 }
 async function setMulti(v) {
   if (v === multiV) return;
-  try { await Relay.setConfig('wall_multi', v); renderMulti({ wall_multi: v, wall_shuffle: shufOn ? 'on' : 'off' });
-    toast(v === '1' ? '벽마다 한 명씩 크게 송출해요' : v === 'auto' ? '대기 인원에 따라 벽마다 1~10개를 자동으로 함께 띄워요' : `벽마다 최대 ${v}개를 함께 띄워요`); }
+  try { await Relay.setConfig('wall_multi', v); renderMulti({ wall_multi: v });
+    toast(v === '1' ? '벽마다 하나씩만 띄워요' : v === 'auto' ? '대기 인원에 따라 벽마다 1~10개를 자동으로 함께 띄워요' : `벽마다 최대 ${v}개를 함께 띄워요`); }
   catch (e) { toast('전환 실패: ' + e.message + (STAFF_KEY ? '' : ' (스태프 키 필요)')); }
 }
 document.querySelectorAll('#multiSeg > button[data-step]').forEach(b => b.onclick = () => {
@@ -350,46 +306,37 @@ document.querySelectorAll('#multiSeg > button[data-step]').forEach(b => b.onclic
   setMulti(String(Math.max(1, Math.min(GB_MAX, cur + +b.dataset.step))));
 });
 document.querySelector('#multiSeg > button[data-v="auto"]').onclick = () => setMulti('auto');
-// ---- 레이아웃 셔플 (켜기/끄기)
-let shufOn = false;
-document.getElementById('shufBtn').onclick = async () => {
-  const next = shufOn ? 'off' : 'on';
-  try { await Relay.setConfig('wall_shuffle', next); renderMulti({ wall_multi: multiV, wall_shuffle: next });
-    toast(next === 'on' ? '레이아웃 셔플 켬 — 20초마다 크고 작은 칸이 섞인 배치로 바뀌어요' : '레이아웃 셔플 끔 — 「배치」에서 고른 배치로 돌아가요'); }
-  catch (e) { toast('전환 실패: ' + e.message + (STAFF_KEY ? '' : ' (스태프 키 필요)')); }
+// ---- 왼쪽 벽 QR 안내 (자동·켜기·끄기)
+let qrV = 'auto';
+function renderQr(cfg) { qrV = ['on', 'off'].includes(cfg && cfg.wall_qr) ? cfg.wall_qr : 'auto'; document.querySelectorAll('#qrSeg button').forEach(b => b.classList.toggle('on', b.dataset.v === qrV)); }
+document.querySelectorAll('#qrSeg button').forEach(b => b.onclick = async () => {
+  const v = b.dataset.v; if (v === qrV) return;
+  try { await Relay.setConfig('wall_qr', v); cfg.wall_qr = v; renderQr({ wall_qr: v });
+    toast(v === 'on' ? '왼쪽 벽에 QR 안내를 계속 띄워요. 풍등은 오른쪽 벽에만 나와요' : v === 'off' ? '왼쪽 벽 QR 안내를 껐어요' : '왼쪽 벽이 비어 있을 때 QR 안내가 나와요'); }
+  catch (e) { toast('전환 실패: ' + e.message); }
+});
+// ---- 접수 열기·닫기: 닫으면 폰에 마감 안내가 나오고, 이미 접수된 풍등은 그대로 검수·송출
+let intakeOpen = true;
+function renderIntake(cfg) {
+  intakeOpen = (cfg && cfg.intake) !== 'closed'; const sw = document.getElementById('iswitch');
+  sw.classList.toggle('on', intakeOpen); sw.classList.toggle('warn', !intakeOpen); document.getElementById('ilabel').textContent = intakeOpen ? '접수 받는 중' : '접수 닫힘';
+}
+document.getElementById('iswitch').onclick = async () => {
+  if (intakeOpen && !twice('intake', '한 번 더 누르면 접수를 닫아요. 폰에 마감 안내가 나와요')) return;
+  const v = intakeOpen ? 'closed' : 'open';
+  try { await Relay.setConfig('intake', v); cfg.intake = v; renderIntake({ intake: v }); toast(v === 'closed' ? '접수를 닫았어요. 이미 받은 풍등은 계속 검수하고 띄울 수 있어요' : '접수를 다시 열었어요'); }
+  catch (e) { toast('전환 실패: ' + e.message); }
 };
-// ---- 테스트 칸 (켜기/끄기): 외벽·미리보기에 샘플 칸만 채움 — 실제 메시지·DB 기록과 섞이지 않음
+// ---- 테스트 풍등 (켜기/끄기): 외벽·미리보기에 샘플만 띄움 — 실제 메시지·DB 기록과 섞이지 않음
 let testOn = false;
 function renderTest(cfg) { testOn = (cfg && cfg.wall_test) === 'on'; document.getElementById('testBtn').classList.toggle('on', testOn); renderWallSt(); }
 document.getElementById('testBtn').onclick = async () => {
   const next = testOn ? 'off' : 'on';
   try { await Relay.setConfig('wall_test', next); renderTest({ wall_test: next });
-    toast(next === 'on' ? '테스트 칸 켬 — 동시 송출 개수만큼 샘플 칸이 외벽에 떠요 (그동안 실제 메시지는 대기)' : '테스트 칸 끔 — 샘플 칸을 내리고 실제 송출로 돌아가요'); }
+    toast(next === 'on' ? '테스트 풍등을 켰어요. 그동안 실제 풍등은 잠시 가려져요' : '테스트 풍등을 껐어요. 실제 송출로 돌아가요'); }
   catch (e) { toast('전환 실패: ' + e.message + (STAFF_KEY ? '' : ' (스태프 키 필요)')); }
 };
-// ---- 창 배치 후보 (개수별)
-let laySel = gbLayoutSel({});
-function renderLayout(cfg) {
-  laySel = gbLayoutSel(cfg);
-  const box = document.getElementById('layRows'); box.innerHTML = '';
-  for (let n = 2; n <= GB_MAX; n++) {
-    const row = document.createElement('div'); row.className = 'layRow'; row.innerHTML = `<b>${n}개</b>`;
-    for (const [k, L] of Object.entries(GB_LAYOUTS[n])) {
-      const b = document.createElement('button'); b.className = 'layOpt' + (laySel[n] === k ? ' on' : '');
-      b.innerHTML = '<div class="lt">' + L.a.map(([x, y, w, h]) => `<i style="left:${x / 10.8}%;top:${y / 19.2}%;width:${w / 10.8}%;height:${h / 19.2}%"></i>`).join('') + `</div>${L.name}`;
-      b.onclick = async (e) => { e.stopPropagation(); if (laySel[n] === k) return; const next = { ...laySel, [n]: k };
-        try { await Relay.setConfig('wall_layout', JSON.stringify(next)); renderLayout({ wall_layout: JSON.stringify(next) }); toast(`창 ${n}개일 때: ${L.name}`); }
-        catch (err) { toast('전환 실패: ' + err.message + (STAFF_KEY ? '' : ' (스태프 키 필요)')); } };
-      row.append(b);
-    }
-    box.append(row);
-  }
-}
-document.getElementById('layBtn').onclick = (e) => { e.stopPropagation(); const p = document.getElementById('layPanel'); p.classList.toggle('on'); e.currentTarget.classList.toggle('open', p.classList.contains('on')); };
-document.getElementById('layPanel').onclick = (e) => e.stopPropagation();
-document.addEventListener('click', () => { document.getElementById('layPanel').classList.remove('on'); document.getElementById('layBtn').classList.remove('open'); });
-renderLayout({});
-const applyCfg = (c) => { renderMode(c); renderReview(c); renderMulti(c); renderTest(c); renderLayout(c); renderHold(c); renderSeen(c); };
+const applyCfg = (c) => { cfg = Object.assign({ ...DEFAULT_CONFIG }, c); renderIntake(c); renderQr(c); renderMode(c); renderReview(c); renderMulti(c); renderTest(c); renderHold(c); renderSeen(c); };
 Relay.getConfig && Relay.getConfig().then(applyCfg);
 Relay.subscribeConfig && Relay.subscribeConfig(applyCfg);
 setInterval(() => Relay.getConfig && Relay.getConfig().then(applyCfg).catch(() => {}), 15000);
@@ -398,16 +345,16 @@ setInterval(() => Relay.getConfig && Relay.getConfig().then(applyCfg).catch(() =
 // 머무는 시간(wall_hold)과 고정 목록(wall_pin)은 운영 설정으로 저장 → 외벽 송출 화면이 바로 따라감
 // 내리기 = 송출 완료 처리(played) → 서버에서 즉시 파기, 외벽에서도 바로 내려감
 let holdV = '10', pinIds = [], onAirIds = [];
-const HOLD_HINT = { '10': '약 10초 보여 주고 내려가요', '30': '30초 동안 띄워 둬요', '60': '1분 동안 띄워 둬요', keep: '내리기 전까지 계속 — 다음 사람이 기다릴 때만 오래된 것부터 교대' };
+const HOLD_HINT = { '5': '5초', '10': '10초', '30': '30초', '60': '1분' };
 function renderHold(cfg) {
   holdV = gbHold(cfg); pinIds = gbPins(cfg);
   document.querySelectorAll('#holdSeg button').forEach(b => b.classList.toggle('on', b.dataset.v === holdV));
-  document.getElementById('holdHint').textContent = HOLD_HINT[holdV] + ' · 📌고정한 메시지는 내릴 때까지 남아요';
+  document.getElementById('holdHint').textContent = (holdV === 'keep' ? '다음 풍등이 올 때까지 가운데에 떠 있어요' : `${HOLD_HINT[holdV]} 뒤 다음 풍등이 오면 뒤쪽으로 옮겨 가요`) + ' · 📌고정하면 내릴 때까지 남아요';
   for (const [id, a] of airCards) setPinUi(a, pinIds.includes(id));
 }
 document.querySelectorAll('#holdSeg button').forEach(b => b.onclick = async () => {
   const v = b.dataset.v; if (v === holdV) return;
-  try { await Relay.setConfig('wall_hold', v); renderHold({ wall_hold: v, wall_pin: JSON.stringify(pinIds) }); toast('머무는 시간: ' + GB_HOLDS[v] + (v === 'keep' ? ' (내리기 전까지 계속)' : '')); }
+  try { await Relay.setConfig('wall_hold', v); renderHold({ wall_hold: v, wall_pin: JSON.stringify(pinIds) }); toast('가운데 머무는 시간: ' + GB_HOLDS[v]); }
   catch (e) { toast('전환 실패: ' + e.message + (STAFF_KEY ? '' : ' (스태프 키 필요)')); }
 });
 async function savePins(next) {
@@ -434,7 +381,7 @@ function renderAir(playing) {
       a = { el, url: '', it: x }; airCards.set(x.id, a);
       el.querySelector('.pin').onclick = async () => {
         const on = !pinIds.includes(x.id);
-        try { await savePins(on ? [...pinIds, x.id] : pinIds.filter(i => i !== x.id)); toast(on ? '고정했어요 — 내리기 전까지 외벽에 남아요' : '고정을 풀었어요 — 머무는 시간에 맞춰 내려가요'); }
+        try { await savePins(on ? [...pinIds, x.id] : pinIds.filter(i => i !== x.id)); toast(on ? '고정했어요. 내리기 전까지 외벽에 남아요' : '고정을 풀었어요'); }
         catch (e) { toast('고정 실패: ' + e.message); }
       };
       el.querySelector('.down').onclick = () => takeDown([x.id]);
@@ -447,7 +394,7 @@ function renderAir(playing) {
     a.it = x; setPinUi(a, pinIds.includes(x.id));
   }
   box.querySelector('.airEmpty')?.remove();
-  if (!playing.length && !box.querySelector('.airEmpty')) box.innerHTML = '<div class="airEmpty">지금 외벽에 떠 있는 메시지가 없어요</div>';
+  if (!playing.length && !box.querySelector('.airEmpty')) box.innerHTML = '<div class="airEmpty">지금 외벽에 떠 있는 풍등가 없어요</div>';
   tickAir();
 }
 function videoStill(url) {
@@ -467,9 +414,9 @@ let wallSeen = null;
 function renderWallSt() {
   const el = document.getElementById('wallSt'), w = wallSeen, age = w ? Date.now() - w.t : Infinity;
   let cls = '', txt;
-  if (!w || age > 90000) { cls = 'bad'; txt = '외벽 화면 신호 없음 — 꺼져 있거나 예전 버전이에요. 「송출 화면 새로고침」을 눌러 주세요'; }
-  else if (w.v !== GB_BUILD) { cls = 'warn'; txt = `외벽 화면 버전이 달라요 (외벽 v${w.v} · 콘솔 v${GB_BUILD}) — 두 화면 모두 새로고침해 주세요`; }
-  else txt = `외벽 화면 연결됨 · v${w.v}` + (testOn ? ' · 🧪 테스트 칸 표시 중' : '');
+  if (!w || age > 90000) { cls = 'bad'; txt = '외벽 화면 신호가 없어요. 꺼져 있거나 예전 버전이에요. 「송출 화면 새로고침」을 눌러 주세요'; }
+  else if (w.v !== GB_BUILD) { cls = 'warn'; txt = `외벽 화면 버전이 달라요 (외벽 v${w.v} · 콘솔 v${GB_BUILD}) 두 화면 모두 새로고침해 주세요`; }
+  else txt = `외벽 화면 연결됨 · v${w.v}` + (testOn ? ' · 테스트 풍등 표시 중' : '');
   el.className = 'wallSt ' + cls; el.textContent = txt;
   const fresh = w && age <= 90000, ids = new Set((w && w.ids) || []);
   for (const [id, a] of airCards) a.el.classList.toggle('ghost', !!fresh && !ids.has(id) && Date.now() - (a.it.updatedAt || 0) > 15000);
@@ -480,7 +427,7 @@ function tickAir() {
   const now = Date.now();
   for (const a of airCards.values()) {
     const sec = a.it.updatedAt ? Math.max(0, Math.round((now - a.it.updatedAt) / 1000)) : null;
-    a.el.querySelector('.at').textContent = sideName(a.it.side) + (sec === null ? '' : ` · ${sec < 60 ? sec + '초' : Math.floor(sec / 60) + '분 ' + (sec % 60) + '초'}째`) + ` · #${a.it.id}`;
+    a.el.querySelector('.at').textContent = sideName(a.it.side) + (sec === null ? '' : ` · ${sec < 60 ? sec + '초' : Math.floor(sec / 60) + '분 ' + (sec % 60) + '초'}째`);
   }
 }
 setInterval(tickAir, 1000);
@@ -495,8 +442,8 @@ async function takeDown(ids) {
 (() => { // 모두 내리기: 2초 안에 두 번 눌러야 실행
   const b = document.getElementById('dropAll'); let armT = 0;
   b.onclick = () => {
-    if (!onAirIds.length) { toast('지금 외벽에 떠 있는 메시지가 없어요'); return; }
-    if (!b.classList.contains('armed')) { b.classList.add('armed'); toast('한 번 더 누르면 외벽의 메시지를 모두 내리고 파기해요'); clearTimeout(armT); armT = setTimeout(() => b.classList.remove('armed'), 2000); return; }
+    if (!onAirIds.length) { toast('지금 외벽에 떠 있는 풍등가 없어요'); return; }
+    if (!b.classList.contains('armed')) { b.classList.add('armed'); toast('한 번 더 누르면 외벽의 풍등을 모두 내리고 파기해요'); clearTimeout(armT); armT = setTimeout(() => b.classList.remove('armed'), 2000); return; }
     b.classList.remove('armed'); clearTimeout(armT); takeDown([...onAirIds]);
   };
 })();
