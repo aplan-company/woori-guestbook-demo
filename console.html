@@ -54,7 +54,7 @@
   .offbox b { font-size:24px; color:var(--cream); }
   .empty i, .offbox i { width:74px; height:100px; background:url(assets/lantern/small.webp) center/contain no-repeat; filter:drop-shadow(0 0 26px rgba(255,150,50,.5)); animation:floaty 4s ease-in-out infinite; } @keyframes floaty { 50% { transform:translateY(-8px); } }
   .brandbar { position:relative; z-index:1; margin:auto auto 24px 28px; display:flex; align-items:center; gap:16px; padding:12px 20px; border-radius:999px; background:rgba(26,17,10,.92); box-shadow:0 0 0 1px var(--line) inset; }
-  .brandbar b { font-family:"Wooridaum",sans-serif; font-size:16px; color:var(--gold); letter-spacing:-.01em; } .brandbar img { height:17px; display:block; } .brandbar img.sac { height:19px; } .brandbar i { width:1px; height:15px; background:var(--cream); opacity:.3; }
+  .brandbar b { font-family:"Wooridaum",sans-serif; font-size:16px; color:var(--gold); letter-spacing:-.01em; }
   /* 지금 외벽에: 송출 중인 풍등을 머무는 시간·고정·내리기로 관리 */
   .air { position:relative; z-index:1; margin:6px 28px 0; padding:16px 18px 18px; border-radius:24px; background:var(--panel); box-shadow:0 0 0 1px var(--line) inset; }
   .airHd { display:flex; align-items:center; gap:12px; flex-wrap:wrap; }
@@ -114,7 +114,7 @@
 <main id="list"><div class="empty"><i></i>검수를 기다리는 풍등이 없어요</div></main>
 <div class="toast" id="toast"></div>
 <div class="pv" id="pv"><div class="pvHd"><i class="dot"></i>외벽 미리보기 <small>왼쪽 벽 · 오른쪽 벽 (보기 전용)</small><span class="sp"></span><button id="pvReload" title="미리보기 화면만 새로고침해요 (외벽 송출 화면에는 영향 없음)">⟳</button><button id="pvSize">크게</button><button id="pvClose">닫기 ✕</button></div><div id="pvBox"></div></div>
-<div class="brandbar"><b>2027 새해, 우리는 해</b><i></i><img class="sac" src="assets/sac_white.png" alt="예술의전당"><i></i><img src="assets/ci_white.png" alt="우리금융그룹"></div>
+<div class="brandbar"><b>2027 새해, 우리는 해</b></div>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script>
@@ -336,7 +336,7 @@ function localRelay() {
   };
 }
 
-const GB_BUILD = '1227-2058'; // 빌드 버전 (build_repo.py가 '월일-시분'으로 채움) — 콘솔이 외벽 화면 버전과 비교
+const GB_BUILD = '1227-2110'; // 빌드 버전 (build_repo.py가 '월일-시분'으로 채움) — 콘솔이 외벽 화면 버전과 비교
 // 새 버전 자동 반영: 1분마다 이 페이지의 최신 파일을 캐시 없이 받아 버전이 바뀌었으면 새로고침 (외벽·콘솔 전용)
 // 외벽은 새로고침해도 떠 있던 메시지를 그대로 이어서 띄우므로 안전. 받아 둔 최신 파일이 브라우저 캐시를 갱신해서 새로고침하면 바로 새 버전
 function gbAutoUpdate(ms = 60000) {
