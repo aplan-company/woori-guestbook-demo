@@ -3,14 +3,14 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
-<meta name="theme-color" content="#07060a">
+<meta name="theme-color" content="#090604">
 <title>우리 새해 풍등제 · 2027 새해, 우리는 해</title>
 <link rel="preload" as="image" href="assets/lantern/sky.webp">
 <style>
   @font-face { font-family:"Wooridaum"; font-weight:700; src:url(assets/fonts/WooridaumB.woff2) format("woff2"); font-display:swap; }
   @font-face { font-family:"NanumPen"; src:url(assets/fonts/NanumPenScript.woff2) format("woff2"); font-display:swap; }
   /* 풍등제 색: 어두운 밤하늘 + 한지 금빛 (파랑은 쓰지 않음, 로고 제외) */
-  :root { --night:#07060a; --gold:#ffc45a; --gold2:#f6a93b; --cream:#fff6e4; --soft:#d9c8a8; --dim:#a8957a; --ink:#2b1704; --panel:rgba(28,20,14,.86); --line:rgba(255,200,120,.22); --red:#ff9c80;
+  :root { --night:#090604; --gold:#ffc45a; --gold2:#f6a93b; --cream:#fff6e4; --soft:#d9c8a8; --dim:#a8957a; --ink:#2b1704; --panel:rgba(28,20,14,.86); --line:rgba(255,200,120,.22); --red:#ff9c80;
     --ease:cubic-bezier(.22,.8,.24,1); --st:env(safe-area-inset-top,0px); --sb:env(safe-area-inset-bottom,0px); }
   * { box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
   html,body { margin:0; height:100%; background:var(--night); color:var(--cream);
@@ -20,7 +20,7 @@
 
   /* ---------- 배경: 산 능선 ↔ 은하수 밤하늘 (장면에 따라 시선이 위로 올라감) + 풍등을 그리는 캔버스 ---------- */
   #sky { position:fixed; left:50%; top:0; height:190vh; width:auto; min-width:100vw; object-fit:cover; transform:translate3d(-50%,0,0); will-change:transform; pointer-events:none; }
-  #veil { position:fixed; inset:0; pointer-events:none; background:linear-gradient(180deg, rgba(7,6,10,.2) 0%, rgba(7,6,10,0) 30%, rgba(7,6,10,.35) 62%, rgba(7,6,10,.88) 100%); }
+  #veil { position:fixed; inset:0; pointer-events:none; background:linear-gradient(180deg, rgba(9,6,4,.2) 0%, rgba(9,6,4,0) 30%, rgba(9,6,4,.35) 62%, rgba(9,6,4,.88) 100%); }
   #gl { position:fixed; left:0; top:0; width:100vw; height:100%; pointer-events:none; z-index:2; }
   #freeze { position:fixed; z-index:1; display:none; pointer-events:none; }
   #freeze.on { display:block; animation: gone .75s .1s ease both; }
@@ -45,9 +45,9 @@
   .hd { display:flex; align-items:center; justify-content:space-between; min-height:28px; font-size:13px; color:#e9cf9c; letter-spacing:.02em; }
   .step { display:flex; gap:6px; } .step i { width:18px; height:3px; border-radius:2px; background:rgba(255,220,160,.25); } .step i.on { background:var(--gold); }
   .grow { flex:1; min-height:0; }
-  h1 { font-family:"Wooridaum",sans-serif; font-weight:700; font-size:clamp(22px, 6.7vw, 30px); line-height:1.38; margin:0 0 10px; letter-spacing:-.02em; color:var(--cream); text-shadow:0 2px 18px rgba(7,6,10,.8); word-break:keep-all; }
+  h1 { font-family:"Wooridaum",sans-serif; font-weight:700; font-size:clamp(22px, 6.7vw, 30px); line-height:1.38; margin:0 0 10px; letter-spacing:-.02em; color:var(--cream); text-shadow:0 2px 18px rgba(9,6,4,.8); word-break:keep-all; }
   h1 em, .state em { font-style:normal; color:var(--gold); }
-  p { color:var(--soft); font-size:14px; line-height:1.65; margin:0 0 10px; word-break:keep-all; text-shadow:0 1px 10px rgba(7,6,10,.8); }
+  p { color:var(--soft); font-size:14px; line-height:1.65; margin:0 0 10px; word-break:keep-all; text-shadow:0 1px 10px rgba(9,6,4,.8); }
   .kicker { font-size:13px; color:var(--gold); margin-bottom:6px; }
   .btn { width:100%; flex:none; border:0; border-radius:999px; padding:17px; font-size:17px; font-weight:800; color:var(--ink); background:linear-gradient(#ffd27a,var(--gold2)); box-shadow:0 6px 24px rgba(255,170,60,.35); transition:transform .15s, opacity .3s, filter .3s; }
   .btn:active { transform:scale(.97); }
@@ -108,7 +108,7 @@
   .camWait { position:absolute; inset:0; z-index:1; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:18px; color:var(--soft); font-size:15px; background:radial-gradient(70% 50% at 50% 45%, #4a2408 0%, #120b06 75%); transition:opacity .35s ease-out; pointer-events:none; }
   .camWait i { width:54px; height:72px; background:url(assets/lantern/small.webp) center/contain no-repeat; animation: blink 1.6s ease-in-out infinite; }
   .win.camOn .camWait { opacity:0; }
-  .shade { position:absolute; inset:0; pointer-events:none; background:linear-gradient(180deg, rgba(7,6,10,.72) 0%, rgba(7,6,10,0) 24%, rgba(7,6,10,0) 66%, rgba(7,6,10,.78) 100%); transition:opacity .4s; }
+  .shade { position:absolute; inset:0; pointer-events:none; background:linear-gradient(180deg, rgba(9,6,4,.72) 0%, rgba(9,6,4,0) 24%, rgba(9,6,4,0) 66%, rgba(9,6,4,.78) 100%); transition:opacity .4s; }
   /* 풍등 앞면에 담기는 부분 안내 (녹화 중에는 숨김) */
   #guide { position:absolute; pointer-events:none; transition:opacity .3s; opacity:.8; --c:rgba(255,206,120,.95); --l:26px; --w:2.5px;
     background:linear-gradient(var(--c) 0 0) 0 0/var(--l) var(--w), linear-gradient(var(--c) 0 0) 0 0/var(--w) var(--l), linear-gradient(var(--c) 0 0) 100% 0/var(--l) var(--w), linear-gradient(var(--c) 0 0) 100% 0/var(--w) var(--l),
@@ -140,7 +140,7 @@
   #s-wait, #s-closed { align-items:center; text-align:center; } #s-wait > * { animation:none; }
   .top { flex:0 0 auto; height:0; } .card { width:100%; }
   .swap > * { animation: rise .8s var(--ease) both; } .swap > :nth-child(2) { animation-delay:.1s; } .swap > :nth-child(3) { animation-delay:.2s; } .swap > :nth-child(4) { animation-delay:.3s; }
-  .state { font-family:"Wooridaum",sans-serif; font-size:clamp(21px, 6.2vw, 27px); font-weight:700; line-height:1.42; margin:14px 0 8px; letter-spacing:-.02em; text-shadow:0 2px 18px rgba(7,6,10,.9); word-break:keep-all; }
+  .state { font-family:"Wooridaum",sans-serif; font-size:clamp(21px, 6.2vw, 27px); font-weight:700; line-height:1.42; margin:14px 0 8px; letter-spacing:-.02em; text-shadow:0 2px 18px rgba(9,6,4,.9); word-break:keep-all; }
   .state b.num { font-size:1.9em; line-height:1; color:var(--gold); margin:0 .12em; vertical-align:-.08em; }
   #w-desc { font-size:15px; margin:0; } #w-desc b { color:var(--gold); } #w-sub { font-size:12.5px; color:var(--dim); margin:12px 0 0; }
   .dots { display:flex; gap:9px; justify-content:center; margin:26px 0 0; } .dots i { width:7px; height:7px; border-radius:50%; background:var(--gold); animation: blink 1.5s ease-in-out infinite; } .dots i:nth-child(2) { animation-delay:.25s; } .dots i:nth-child(3) { animation-delay:.5s; }
@@ -168,7 +168,7 @@
 <video id="review" playsinline muted autoplay loop></video><img id="reviewImg" alt="">
 <canvas id="gl" aria-hidden="true"></canvas>
 <div id="livePill"><span class="pill"><i class="dot"></i><span id="liveTxt">LIVE</span></span></div>
-<div class="ver">v1224-1632</div>
+<div class="ver">v1227-2058</div>
 
 <!-- 0. 타이틀 -->
 <section id="s-title" class="screen on">
@@ -315,7 +315,7 @@ if (innerWidth > 700 && window === top && !new URLSearchParams(location.search).
   document.documentElement.innerHTML = `<head><meta charset="utf-8"><title>우리 새해 풍등제</title></head>
   <body style="margin:0;height:100vh;display:grid;place-items:center;background:radial-gradient(60% 60% at 50% 60%,#3a1c0a,#0a0708);font-family:-apple-system,'Malgun Gothic',sans-serif">
   <div style="text-align:center"><iframe src="${u.href}" allow="camera; microphone"
-   style="height:min(844px,88vh);aspect-ratio:390/844;border:10px solid #20140a;border-radius:46px;background:#07060a;box-shadow:0 0 0 2px #8a5a1c,0 30px 90px rgba(255,150,50,.25)"></iframe>
+   style="height:min(844px,88vh);aspect-ratio:390/844;border:10px solid #20140a;border-radius:46px;background:#090604;box-shadow:0 0 0 2px #8a5a1c,0 30px 90px rgba(255,150,50,.25)"></iframe>
   <p style="color:#d9c8a8;font-size:13px;margin-top:14px">PC 미리보기 · 실제 참여는 폰으로 QR을 찍어 주세요</p></div></body>`;
   throw new Error('pc preview');
 }
@@ -537,7 +537,7 @@ function localRelay() {
   };
 }
 
-const GB_BUILD = '1224-1632'; // 빌드 버전 (build_repo.py가 '월일-시분'으로 채움) — 콘솔이 외벽 화면 버전과 비교
+const GB_BUILD = '1227-2058'; // 빌드 버전 (build_repo.py가 '월일-시분'으로 채움) — 콘솔이 외벽 화면 버전과 비교
 // 새 버전 자동 반영: 1분마다 이 페이지의 최신 파일을 캐시 없이 받아 버전이 바뀌었으면 새로고침 (외벽·콘솔 전용)
 // 외벽은 새로고침해도 떠 있던 메시지를 그대로 이어서 띄우므로 안전. 받아 둔 최신 파일이 브라우저 캐시를 갱신해서 새로고침하면 바로 새 버전
 function gbAutoUpdate(ms = 60000) {
@@ -1217,7 +1217,7 @@ function keepLoad() { // 기념 영상용 별도 무대
 }
 function keepFrame(g, K, t) {
   const W = KW, H = KH, w = W * .74, y = H * .435 - t * 7 + Math.sin(t * 1.2) * 6;
-  g.fillStyle = '#07060a'; g.fillRect(0, 0, W, H);
+  g.fillStyle = '#090604'; g.fillRect(0, 0, W, H);
   if (K.bg) { const bh = H * 1.9, bw = bh * K.bg.width / K.bg.height; g.drawImage(K.bg, (W - bw) / 2, -H * (.74 - t * .012), bw, bh); }
   K.st.begin(W, H, 1);
   for (const c of crowd) { const cw = c.z > .3 ? 30 + 90 * c.z * c.z : 6 + c.z * 80, cy = ((c.y - t * (.008 + c.z * .02)) % 1.2 + 1.2) % 1.2 * H - 60, x = (c.x * 1.1 - .05) * W, a = .85 * c.f; K.st.glow(x, cy, cw * 1.7, a * .6); K.st.small(x, cy, cw, a, Math.sin(t + c.p) * .05, .8); }
@@ -1225,7 +1225,7 @@ function keepFrame(g, K, t) {
   K.fr.paint(K.src, !shotRear);
   K.st.lantern({ x: W / 2 + Math.sin(t * .6) * 5, y, w, rot: Math.sin(t * .9) * .02, lit: 1, flick: gbFlick(t), front: K.fr }); K.st.flush();
   g.drawImage(K.st.c, 0, 0);
-  const s = g.createLinearGradient(0, H * .74, 0, H); s.addColorStop(0, 'rgba(7,6,10,0)'); s.addColorStop(1, 'rgba(7,6,10,.85)'); g.fillStyle = s; g.fillRect(0, H * .74, W, H * .26);
+  const s = g.createLinearGradient(0, H * .74, 0, H); s.addColorStop(0, 'rgba(9,6,4,0)'); s.addColorStop(1, 'rgba(9,6,4,.85)'); g.fillStyle = s; g.fillRect(0, H * .74, W, H * .26);
   g.textAlign = 'center'; g.fillStyle = '#fff6e4'; g.font = '700 46px Wooridaum, sans-serif'; g.fillText('2027 새해, 우리는 해', W / 2, H * .89);
   if (K.ci) { const lh = 36, lw = lh * K.ci.width / K.ci.height; g.drawImage(K.ci, (W - lw) / 2, H * .918, lw, lh); }
 }
