@@ -31,6 +31,7 @@
   .seg button, .hold button { border:0; background:transparent; color:var(--cream); font:inherit; min-width:32px; min-height:34px; padding:0 12px; border-radius:999px; cursor:pointer; transition:background .25s, color .25s; }
   .seg button.on, .hold button.on { background:var(--gold); color:var(--ink); }
   .seg .mn { min-width:28px; text-align:center; font-size:17px; color:var(--gold); font-variant-numeric:tabular-nums; }
+  .seg[hidden] { display:none; } .seg.main { box-shadow:0 0 0 2px var(--gold) inset; } .seg.main button { padding:0 18px; } #evSeg { max-width:100%; overflow-x:auto; } #evSeg button { max-width:230px; overflow:hidden; text-overflow:ellipsis; }
   button:focus-visible { outline:2px solid #fff; outline-offset:2px; }
   main { position:relative; z-index:1; padding:22px 28px 30px; display:grid; grid-template-columns:repeat(auto-fill, minmax(236px, 1fr)); gap:20px; }
   .card { position:relative; background:#1c130c; border-radius:24px; overflow:hidden; box-shadow:0 0 0 1.5px var(--line), 0 14px 40px rgba(0,0,0,.4); animation:cIn .5s var(--spring); transition:transform .35s cubic-bezier(.6,0,.3,1), opacity .35s, box-shadow .3s; }
@@ -94,6 +95,11 @@
     <button class="mswitch" id="mswitch" title="네트워크가 혼잡할 때 모든 폰을 사진 모드로만 촬영하게 합니다"><span id="mlabel">사진 전용 모드 OFF</span><span class="tg"></span></button>
     <span class="mode" id="mode"></span>
     <span class="help">NEXT 카드: <kbd>A</kbd> 승인 · <kbd>R</kbd> 반려(즉시 파기)</span>
+  </div>
+  <div class="hrow">
+    <div class="seg main" id="modeSeg" title="외벽 전체를 풍등 체험과 행사 영상 사이에서 바꿔요. 영상이 나오는 동안에도 접수와 검수는 계속되고, 풍등으로 돌아오면 이어서 떠올라요"><span>외벽 화면</span><button data-v="lantern">풍등 체험</button><button data-v="video">행사 영상</button></div>
+    <div class="seg" id="evSeg" hidden></div>
+    <span class="mode" id="evHint"></span>
   </div>
   <div class="hrow">
     <div class="seg" id="multiSeg" title="벽 한 면에 함께 떠 있는 풍등 수예요 (가운데 큰 풍등 1개 포함, 최대 10개). 넘으면 오래된 풍등부터 하늘로 날아가요. 자동은 대기 인원에 따라 1~10개로 조절해요"><span>벽마다 함께 띄우기</span><button data-step="-1" aria-label="하나 줄이기">−</button><b id="multiN" class="mn">10</b><button data-step="1" aria-label="하나 늘리기">＋</button><button data-v="auto">자동</button></div>
@@ -336,7 +342,7 @@ function localRelay() {
   };
 }
 
-const GB_BUILD = '1227-2110'; // 빌드 버전 (build_repo.py가 '월일-시분'으로 채움) — 콘솔이 외벽 화면 버전과 비교
+const GB_BUILD = '1227-2115'; // 빌드 버전 (build_repo.py가 '월일-시분'으로 채움) — 콘솔이 외벽 화면 버전과 비교
 // 새 버전 자동 반영: 1분마다 이 페이지의 최신 파일을 캐시 없이 받아 버전이 바뀌었으면 새로고침 (외벽·콘솔 전용)
 // 외벽은 새로고침해도 떠 있던 메시지를 그대로 이어서 띄우므로 안전. 받아 둔 최신 파일이 브라우저 캐시를 갱신해서 새로고침하면 바로 새 버전
 function gbAutoUpdate(ms = 60000) {
@@ -349,13 +355,23 @@ function gbAutoUpdate(ms = 60000) {
     } catch (e) {}
   }, ms);
 }
-const DEFAULT_CONFIG = { capture_mode: 'both', review_mode: 'on', intake: 'open', wall_multi: '10', wall_hold: '10', wall_pin: '[]', wall_qr: 'auto', wall_test: 'off' };
+const DEFAULT_CONFIG = { capture_mode: 'both', review_mode: 'on', intake: 'open', wall_multi: '10', wall_hold: '10', wall_pin: '[]', wall_qr: 'auto', wall_test: 'off', wall_mode: 'lantern' };
 // review_mode: on(검수) | off(검수 없이 바로 송출) · intake: open(접수 중) | closed(새 접수 마감, 이미 받은 풍등은 계속 송출)
 // 가운데에 크게 머무는 시간 (검수 콘솔 「머무는 시간」): '5'(대기가 많을 때) · '10' · '30' · '60'초, 'keep' = 다음 풍등이 올 때까지 계속
 const GB_HOLDS = { '5': '5초', '10': '10초', '30': '30초', '60': '1분', keep: '계속' };
 function gbHold(cfg) { const v = String((cfg && cfg.wall_hold) || '10'); return GB_HOLDS[v] ? v : '10'; }
 // 고정(📌)된 풍등 id 목록: 작아져서 뒤로 간 뒤에도 스태프가 내릴 때까지 외벽에 남음
 function gbPins(cfg) { try { const a = JSON.parse((cfg && cfg.wall_pin) || '[]'); return Array.isArray(a) ? a.map(String) : []; } catch (e) { return []; } }
+// ===== 외벽 화면 전환: wall_mode = 'lantern'(풍등 체험) | 'video:all'(행사 영상 순서대로 반복) | 'video:<id>'(그 영상만 반복) =====
+// 행사 영상 파일은 서버나 저장소에 올리지 않고 송출 PC 브라우저(IndexedDB)에만 보관. 설정에는 임의 id와 길이만 남기고 파일 이름은 남기지 않음
+function gbWallMode(cfg) { const m = /^video:(\w+)$/.exec((cfg && cfg.wall_mode) || ''); return m ? m[1] : ''; } // '' = 풍등 체험
+const GbVideos = {
+  db() { return this._db || (this._db = new Promise((res, rej) => { const r = indexedDB.open('woori-event-video', 1); r.onupgradeneeded = () => r.result.createObjectStore('v', { keyPath: 'id' }); r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); })); },
+  async tx(mode, fn) { const t = (await this.db()).transaction('v', mode), r = fn(t.objectStore('v')); return new Promise((res, rej) => { t.oncomplete = () => res(r && r.result); t.onerror = t.onabort = () => rej(t.error || new Error('저장 실패')); }); },
+  async list() { return ((await this.tx('readonly', s => s.getAll())) || []).sort((a, b) => a.order - b.order); }, // {id, name, blob, dur, w, h, fit, logo, order}
+  put(v) { return this.tx('readwrite', s => s.put(v)); },
+  del(id) { return this.tx('readwrite', s => s.delete(id)); },
+};
 function mimeExt(m) { return m.includes('mp4') ? 'mp4' : m.includes('webm') ? 'webm' : m.includes('png') ? 'png' : m.includes('webp') ? 'webp' : m.includes('jpeg') || m.includes('jpg') ? 'jpg' : 'bin'; }
 
 function blobToBase64(blob) {
@@ -627,6 +643,31 @@ document.getElementById('testBtn').onclick = async () => {
   catch (e) { toast('전환 실패: ' + e.message + (STAFF_KEY ? '' : ' (스태프 키 필요)')); }
 };
 const applyCfg = (c) => { cfg = Object.assign({ ...DEFAULT_CONFIG }, c); renderIntake(c); renderQr(c); renderMode(c); renderReview(c); renderMulti(c); renderTest(c); renderHold(c); renderSeen(c); };
+// ---- 외벽 화면 전환: 풍등 체험 ↔ 행사 영상. 영상 파일은 송출 PC 안에만 있고, 여기에는 번호와 길이만 전달됨 (같은 PC에서 열면 파일 이름도 보임)
+let evNames = new Map();
+const wallFresh = () => wallSeen && Date.now() - wallSeen.t <= 90000;
+const evLabel = (id, i, d) => `${i + 1} · ${evNames.get(id) || ''}${evNames.has(id) ? ' ' : ''}${d}초`;
+function renderWallMode() {
+  const m = gbWallMode(cfg), ev = (wallSeen && wallSeen.ev) || [], seg = document.getElementById('evSeg');
+  document.querySelectorAll('#modeSeg button').forEach(b => b.classList.toggle('on', (b.dataset.v === 'video') === !!m));
+  seg.hidden = !ev.length; const sel = m && m !== 'all' && !ev.some(([id]) => id === m) ? 'all' : m, sig = JSON.stringify([ev, [...evNames]]);
+  if (seg.dataset.sig !== sig) { seg.dataset.sig = sig; seg.innerHTML = '<span>영상</span><button data-v="all">순서대로 전체</button>';
+    ev.forEach(([id, d], i) => { const b = document.createElement('button'); b.dataset.v = id; b.textContent = b.title = evLabel(id, i, d); seg.append(b); });
+    seg.querySelectorAll('button').forEach(b => b.onclick = () => setWallMode('video:' + b.dataset.v)); }
+  seg.querySelectorAll('button').forEach(b => b.classList.toggle('on', b.dataset.v === sel));
+  const n = wallSeen && wallSeen.evOn ? ev.findIndex(([id]) => id === wallSeen.evNow) : -1;
+  document.getElementById('evHint').textContent = !ev.length ? '행사 영상은 송출 PC의 외벽 화면에서 V를 눌러 먼저 불러와 주세요' : m && wallFresh() && wallSeen.evOn ? `외벽에 ${n >= 0 ? n + 1 + '번 ' : ''}영상이 나오고 있어요` : m ? '외벽을 전환하는 중이에요' : '';
+}
+async function setWallMode(v) {
+  if (v !== 'lantern') { if (!wallFresh()) { toast('외벽 화면 신호가 없어서 전환하지 않았어요. 송출 PC를 확인해 주세요'); return; }
+    if (!(wallSeen.ev || []).length) { toast('송출 PC의 외벽 화면에서 V를 눌러 행사 영상을 먼저 불러와 주세요'); return; } }
+  if (v === (cfg.wall_mode || 'lantern')) return;
+  try { await Relay.setConfig('wall_mode', v); cfg.wall_mode = v; renderWallMode(); toast(v === 'lantern' ? '풍등 체험 화면으로 돌아가요' : v === 'video:all' ? '행사 영상을 순서대로 반복해서 틀어요' : '고른 영상을 반복해서 틀어요'); }
+  catch (e) { toast('전환 실패: ' + e.message); }
+}
+document.querySelectorAll('#modeSeg button').forEach(b => b.onclick = () => { if (b.dataset.v === 'lantern') setWallMode('lantern'); else if (!gbWallMode(cfg)) setWallMode('video:all'); });
+async function loadEvNames() { try { evNames = new Map((await GbVideos.list()).map(v => [v.id, v.name.replace(/\.\w+$/, '')])); } catch (e) {} renderWallMode(); }
+setTimeout(loadEvNames, 0); setInterval(loadEvNames, 10000);
 Relay.getConfig && Relay.getConfig().then(applyCfg);
 Relay.subscribeConfig && Relay.subscribeConfig(applyCfg);
 setInterval(() => Relay.getConfig && Relay.getConfig().then(applyCfg).catch(() => {}), 15000);
@@ -706,12 +747,12 @@ function renderWallSt() {
   let cls = '', txt;
   if (!w || age > 90000) { cls = 'bad'; txt = '외벽 화면 신호가 없어요. 꺼져 있거나 예전 버전이에요. 「송출 화면 새로고침」을 눌러 주세요'; }
   else if (w.v !== GB_BUILD) { cls = 'warn'; txt = `외벽 화면 버전이 달라요 (외벽 v${w.v} · 콘솔 v${GB_BUILD}) 두 화면 모두 새로고침해 주세요`; }
-  else txt = `외벽 화면 연결됨 · v${w.v}` + (testOn ? ' · 테스트 풍등 표시 중' : '');
+  else txt = `외벽 화면 연결됨 · v${w.v}` + (w.evOn ? ' · 행사 영상 표시 중' : testOn ? ' · 테스트 풍등 표시 중' : '');
   el.className = 'wallSt ' + cls; el.textContent = txt;
   const fresh = w && age <= 90000, ids = new Set((w && w.ids) || []);
-  for (const [id, a] of airCards) a.el.classList.toggle('ghost', !!fresh && !ids.has(id) && Date.now() - (a.it.updatedAt || 0) > 15000);
+  for (const [id, a] of airCards) a.el.classList.toggle('ghost', !!fresh && !w.evOn && !ids.has(id) && Date.now() - (a.it.updatedAt || 0) > 15000);
 }
-function renderSeen(cfg) { try { wallSeen = JSON.parse((cfg && cfg.wall_seen) || 'null'); } catch (e) { wallSeen = null; } renderWallSt(); }
+function renderSeen(cfg) { try { wallSeen = JSON.parse((cfg && cfg.wall_seen) || 'null'); } catch (e) { wallSeen = null; } renderWallSt(); renderWallMode(); }
 setInterval(renderWallSt, 5000);
 function tickAir() {
   const now = Date.now();

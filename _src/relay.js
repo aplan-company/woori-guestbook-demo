@@ -226,13 +226,23 @@ function gbAutoUpdate(ms = 60000) {
     } catch (e) {}
   }, ms);
 }
-const DEFAULT_CONFIG = { capture_mode: 'both', review_mode: 'on', intake: 'open', wall_multi: '10', wall_hold: '10', wall_pin: '[]', wall_qr: 'auto', wall_test: 'off' };
+const DEFAULT_CONFIG = { capture_mode: 'both', review_mode: 'on', intake: 'open', wall_multi: '10', wall_hold: '10', wall_pin: '[]', wall_qr: 'auto', wall_test: 'off', wall_mode: 'lantern' };
 // review_mode: on(검수) | off(검수 없이 바로 송출) · intake: open(접수 중) | closed(새 접수 마감, 이미 받은 풍등은 계속 송출)
 // 가운데에 크게 머무는 시간 (검수 콘솔 「머무는 시간」): '5'(대기가 많을 때) · '10' · '30' · '60'초, 'keep' = 다음 풍등이 올 때까지 계속
 const GB_HOLDS = { '5': '5초', '10': '10초', '30': '30초', '60': '1분', keep: '계속' };
 function gbHold(cfg) { const v = String((cfg && cfg.wall_hold) || '10'); return GB_HOLDS[v] ? v : '10'; }
 // 고정(📌)된 풍등 id 목록: 작아져서 뒤로 간 뒤에도 스태프가 내릴 때까지 외벽에 남음
 function gbPins(cfg) { try { const a = JSON.parse((cfg && cfg.wall_pin) || '[]'); return Array.isArray(a) ? a.map(String) : []; } catch (e) { return []; } }
+// ===== 외벽 화면 전환: wall_mode = 'lantern'(풍등 체험) | 'video:all'(행사 영상 순서대로 반복) | 'video:<id>'(그 영상만 반복) =====
+// 행사 영상 파일은 서버나 저장소에 올리지 않고 송출 PC 브라우저(IndexedDB)에만 보관. 설정에는 임의 id와 길이만 남기고 파일 이름은 남기지 않음
+function gbWallMode(cfg) { const m = /^video:(\w+)$/.exec((cfg && cfg.wall_mode) || ''); return m ? m[1] : ''; } // '' = 풍등 체험
+const GbVideos = {
+  db() { return this._db || (this._db = new Promise((res, rej) => { const r = indexedDB.open('woori-event-video', 1); r.onupgradeneeded = () => r.result.createObjectStore('v', { keyPath: 'id' }); r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); })); },
+  async tx(mode, fn) { const t = (await this.db()).transaction('v', mode), r = fn(t.objectStore('v')); return new Promise((res, rej) => { t.oncomplete = () => res(r && r.result); t.onerror = t.onabort = () => rej(t.error || new Error('저장 실패')); }); },
+  async list() { return ((await this.tx('readonly', s => s.getAll())) || []).sort((a, b) => a.order - b.order); }, // {id, name, blob, dur, w, h, fit, logo, order}
+  put(v) { return this.tx('readwrite', s => s.put(v)); },
+  del(id) { return this.tx('readwrite', s => s.delete(id)); },
+};
 function mimeExt(m) { return m.includes('mp4') ? 'mp4' : m.includes('webm') ? 'webm' : m.includes('png') ? 'png' : m.includes('webp') ? 'webp' : m.includes('jpeg') || m.includes('jpg') ? 'jpg' : 'bin'; }
 
 function blobToBase64(blob) {

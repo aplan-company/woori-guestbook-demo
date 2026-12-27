@@ -51,6 +51,22 @@
   .slogan { position:absolute; left:0; right:0; top:214px; font-size:62px; font-weight:700; line-height:1.1; transition:opacity .9s; }
   .foot img { position:absolute; left:50%; bottom:58px; height:50px; transform:translateX(-50%); }
   .panel.qrOn .slogan { opacity:0; }
+  /* 행사 영상: 풍등 화면 위를 통째로 덮는 층. 로고는 양쪽 벽 모두 예술의전당 + 우리금융그룹 한 쌍 */
+  #ev { position:absolute; inset:0; opacity:0; visibility:hidden; transition:opacity .9s, visibility 0s .9s; background:#1a110a; }
+  #ev.on { opacity:1; visibility:visible; transition:opacity .9s; }
+  .evSky { position:absolute; top:0; height:100%; background:url(assets/lantern/sky.webp) 50% 0/116% 150% no-repeat; mix-blend-mode:screen; opacity:.8; }
+  #evc { position:absolute; inset:0; width:100%; height:100%; }
+  .evLogo { position:absolute; bottom:0; height:340px; display:flex; align-items:flex-end; justify-content:center; gap:44px; padding-bottom:84px; box-sizing:border-box; opacity:0; transition:opacity .8s; }
+  .evLogo.on { opacity:1; } .evLogo.full { background:linear-gradient(rgba(0,0,0,0), rgba(0,0,0,.78) 70%); }
+  .evLogo img { height:66px; } .evLogo img + img { height:60px; margin-bottom:3px; } .evLogo i { width:2px; height:52px; margin-bottom:7px; background:rgba(255,255,255,.4); }
+  .evNote { position:absolute; inset:0; display:none; place-items:center; text-align:center; font-size:74px; line-height:1.5; color:#ffe2a8; }
+  /* 행사 영상 불러오기 창 (V) */
+  #evp { position:fixed; inset:0; z-index:20; display:none; place-items:center; background:rgba(8,5,3,.8); cursor:default; font-size:15px; } #evp.on { display:grid; }
+  #evp .box { width:min(860px,94vw); max-height:88vh; overflow:auto; box-sizing:border-box; padding:26px 30px 28px; border-radius:22px; background:#1d140d; box-shadow:0 0 0 1px rgba(255,200,110,.3); font-family:-apple-system,"Malgun Gothic",sans-serif; }
+  #evp h2 { margin:0 0 6px; font-size:22px; color:#ffd68a; } #evp p { margin:0 0 16px; color:#d9c8a8; line-height:1.55; }
+  #evp .r { display:flex; align-items:center; gap:10px; padding:10px 0; border-top:1px solid rgba(255,200,110,.18); } #evp .nm { flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  #evp button, #evp select { font:inherit; font-weight:700; color:var(--cream); background:rgba(255,206,130,.16); border:0; border-radius:10px; padding:8px 12px; cursor:pointer; } #evp option { color:#000; }
+  #evp .add { background:linear-gradient(#ffd27a,#f6a93b); color:#2b1704; } #evp .ft { display:flex; gap:10px; margin-top:16px; align-items:center; } #evp .msg { flex:1; color:#ffb27a; } #evp label { white-space:nowrap; cursor:pointer; }
   #hud { position:fixed; left:10px; bottom:8px; color:#ffd88a; font:12px/1.4 monospace; background:#000a; padding:6px 10px; display:none; white-space:pre; z-index:9; }
 </style>
 </head>
@@ -262,7 +278,7 @@ function wallCap() {
 // 새 풍등이 아래에서 떠올라 가운데에 크게 머무르고, 다음 풍등이 준비되면 작아지며 뒤쪽 풍등들 사이로 섞여 천천히 위로 올라감.
 // 「동시 송출」 개수를 넘으면 가장 오래된 풍등부터 하늘 위로 날아가고, 이때 송출 완료(파기)로 처리됨.
 // 머무는 시간 'keep': 다음 풍등이 올 때까지 가운데에 계속 (최소 10초). 📌고정된 풍등은 스태프가 내릴 때까지 남음(뒤쪽으로는 이동)
-let holdMode = '10', pins = new Set(), testOn = false, testT0 = 0;
+let holdMode = '10', pins = new Set(), testOn = false, testT0 = 0, evOn = false, hid = false, hidT0 = 0; // hid: 테스트 풍등·행사 영상 때문에 실제 풍등이 가려져 있음
 const onAir = new Map(); // id → 풍등
 const MIN_SHOW = 10000;  // 계속 모드에서 교대되기 전 최소 노출 시간
 const LINGER = 20000;    // 다음 풍등이 없을 때 머무는 시간이 지난 뒤 더 떠 있는 시간. 지나면 벽을 비우고 대기 화면(QR 안내)으로
@@ -318,7 +334,7 @@ function spawn(p, it, instant) {
   const ok = () => { if (settled) return; settled = true; clearTimeout(guard); p.loading = false;
     if (e.done) { URL.revokeObjectURL(url); onAir.delete(it.id); return; } // 여는 사이에 콘솔에서 내림
     if (!isPhoto) src.play().catch(() => {});
-    e.start = performance.now(); admit(p, p.real, e, instant); if (testOn && !isPhoto) src.pause();
+    e.start = performance.now(); admit(p, p.real, e, instant); if (hid && !isPhoto) src.pause();
     if (!it.resume) Relay.setStatus(it.id, 'playing', p.side).catch(() => {});
     preload(); schedule(); };
   const bad = () => { if (settled) return; settled = true; clearTimeout(guard); p.loading = false; if (!e.done) release(e); URL.revokeObjectURL(url); onAir.delete(it.id); schedule(); }; // 열리지 않는 파일은 건너뜀
@@ -326,7 +342,7 @@ function spawn(p, it, instant) {
   else { src.muted = src.playsInline = src.loop = true; src.onloadeddata = ok; src.onerror = bad; src.src = url; src.load(); guard = setTimeout(bad, 15000); }
 }
 function schedule() {
-  if (paused || PREVIEW || testOn || !glStage.ok) return; // 테스트 풍등 표시 중에는 실제 풍등이 대기열에서 기다림
+  if (paused || PREVIEW || hid || !glStage.ok) return; // 테스트 풍등·행사 영상 표시 중에는 실제 풍등이 대기열에서 기다림
   const now = performance.now(), cap = wallCap(), qrHold = gbQr(cfg) === 'on';
   for (const p of panels) {
     const lane = p.real, m = lane.main, live = lane.list.filter(e => !e.done);
@@ -364,6 +380,7 @@ let lastT = performance.now(), frameN = 0;
 function draw(ms) {
   requestAnimationFrame(draw);
   const dt = Math.min(.05, Math.max(0, (ms - lastT) / 1000)), t = ms / 1000; lastT = ms; frameN++;
+  if (evDraw(ms)) return; // 행사 영상이 화면을 다 덮은 동안에는 풍등을 그리지 않음
   if (!glStage.ok || !glStage.atlas) return;
   const G = glStage, H = PANEL_H, W = PANEL_W; G.begin(STAGE_W, H, gbClamp(viewScale * (devicePixelRatio || 1), .3, 1));
   for (const p of panels) {
@@ -413,30 +430,135 @@ function testImg(k) {
   return (testImgs[k] = cv);
 }
 function testTick() { // 테스트 중에는 4초마다 하나씩 띄워 개수·교대를 보여 줌
-  if (!testOn || !glStage.ok) return; const now = performance.now();
+  if (!testOn || evOn || !glStage.ok) return; const now = performance.now();
   for (const p of panels) { if (now - p.testT < (p.test.list.length ? 4200 : 0) || (p.idx && !p.testT && now - testT0 < 1500)) continue; p.testT = now; const k = p.testN++ % 10;
     const e = makeLantern({ id: 'test', message: TEST_MSGS[k], test: true }, testImg(k), true); admit(p, p.test, e, false); }
 }
 setInterval(testTick, 300);
 function setTest(on) {
   if (on === testOn) return; const now = performance.now(); testOn = on;
-  const vids = [...onAir.values()].filter(e => !e.isPhoto && !e.done).map(e => e.src);
-  if (on) { testT0 = now; panels.forEach(p => { p.testT = 0; }); vids.forEach(v => v.pause()); }
-  else { for (const e of onAir.values()) if (e.start) { e.start += now - testT0; e.mainT += now - testT0; } // 가려져 있던 시간만큼 머무는 시간을 뒤로 미룸
-    vids.forEach(v => v.play().catch(() => {}));
-    for (const p of panels) { p.test.list.forEach(e => glStage.free(e.front)); p.test = { list: [], main: null }; } }
+  if (on) { testT0 = now; panels.forEach(p => { p.testT = 0; }); }
+  else for (const p of panels) { p.test.list.forEach(e => glStage.free(e.front)); p.test = { list: [], main: null }; }
+  hideReal();
   syncScene(); if (!on) { schedule(); if (PREVIEW) previewPoll(); }
 }
+
+// 실제 풍등이 가려지면(테스트 풍등·행사 영상) 영상과 머무는 시간을 멈추고, 다시 보이면 이어감
+function hideReal() {
+  const h = testOn || evOn, now = performance.now(); if (h === hid) return; hid = h;
+  const live = [...onAir.values()].filter(e => !e.done), vids = live.filter(e => !e.isPhoto).map(e => e.src);
+  if (h) { hidT0 = now; vids.forEach(v => v.pause()); return; }
+  for (const e of live) { const d = now - Math.max(hidT0, e.start); e.start += d; e.mainT += now - Math.max(hidT0, e.mainT); if (e.leaveAt) e.leaveAt += now - hidT0; }
+  vids.forEach(v => v.play().catch(() => {}));
+}
+
+// ===== 행사 영상 (검수 콘솔 「외벽 화면」): 이 PC에 불러와 둔 영상을 양쪽 벽에 재생. 소리는 내지 않음 =====
+// 배치 auto: 가로 영상(16:9)은 벽마다 하나씩, 세로 영상은 벽을 가득, 두 벽 비율(2160×1920)에 가까우면 이어서, 외벽 전체 시안(3164×1988)은 양쪽 벽 부분만
+const evEl = document.createElement('div'); evEl.id = 'ev';
+evEl.innerHTML = SIDES.map((s, i) => `<div class="evSky" style="left:${i * PANEL_W}px;width:${PANEL_W}px"></div>`).join('') + '<canvas id="evc"></canvas>' +
+  SIDES.map((s, i) => `<div class="evLogo" style="left:${i * PANEL_W}px;width:${PANEL_W}px"><img src="assets/sac_white_red.png" alt="예술의전당"><i></i><img src="assets/ci_white.png" alt="우리금융그룹"></div>`).join('') + '<div class="evNote"></div>';
+stage.append(evEl);
+const evc = evEl.querySelector('#evc'), evg = evc.getContext('2d'), evNote = evEl.querySelector('.evNote');
+const EV_FADE = 800, FITS = { auto: '배치 자동', each: '벽마다 하나씩', span: '두 벽에 이어서', facade: '외벽 전체 시안' };
+let evList = [], evSel = '', evCur = null, evOld = null, evNext = null, evFull = 0, evBad = new Set();
+const evFit = v => { if (FITS[v.fit] && v.fit !== 'auto') return v.fit; const r = v.w / v.h; return r > 1.55 && r < 1.63 ? 'facade' : r > .95 && r < 1.25 ? 'span' : 'each'; };
+function evRects(v) { // [원본 x,y,w,h, 화면 x,y,w,h]
+  const W = PANEL_W, H = PANEL_H, f = evFit(v);
+  const place = (sx, sy, sw, sh, dx, dw, cover) => { const k = (cover ? Math.max : Math.min)(dw / sw, H / sh), cw = Math.min(sw, dw / k), ch = Math.min(sh, H / k); return [sx + (sw - cw) / 2, sy + (sh - ch) / 2, cw, ch, dx + (dw - cw * k) / 2, (H - ch * k) / 2, cw * k, ch * k]; };
+  if (f === 'span') return [place(0, 0, v.w, v.h, 0, STAGE_W, true)];
+  if (f === 'facade') return [0, .7355].map((x, i) => place(x * v.w, .3085 * v.h, .2645 * v.w, .6685 * v.h, i * W, W, false));
+  return SIDES.map((s, i) => place(0, 0, v.w, v.h, i * W, W, v.w / v.h < .7));
+}
+const evWide = v => evFit(v) === 'each' && v.w / v.h >= .7; // 위아래로 배경이 보이는 배치
+function evOpen(v) {
+  const el = document.createElement('video'), c = { v, el, url: URL.createObjectURL(v.blob), ok: false, t: 0 };
+  el.muted = el.playsInline = true; el.preload = 'auto'; el.onloadeddata = () => { c.ok = true; };
+  const bad = () => { if (c.dead) return; evBad.add(v.id); lastErr = '행사 영상 재생 실패'; if (evNext === c) evNext = null; evClose(c); if (evCur === c) { evCur = null; evAdvance(); } };
+  el.onerror = bad; c.guard = setTimeout(() => { if (!c.ok) bad(); }, 15000); el.src = c.url; return c;
+}
+function evClose(c) { if (!c || c.dead) return; c.dead = true; clearTimeout(c.guard); c.el.onerror = null; c.el.pause(); c.el.removeAttribute('src'); c.el.load(); URL.revokeObjectURL(c.url); }
+const evPool = () => evList.filter(v => !evBad.has(v.id) && (evSel === 'all' || v.id === evSel));
+function evAfter(id) { const a = evPool(), i = a.findIndex(v => v.id === id); return a[(i + 1) % a.length]; }
+function evShow(c, now) { // c를 앞으로, 있던 영상은 뒤에서 사라짐
+  evClose(evOld); evOld = evCur; evCur = c; c.t = now; c.el.loop = evPool().length < 2; c.el.currentTime = 0; c.el.play().catch(() => {});
+  evEl.querySelectorAll('.evLogo').forEach(x => { x.classList.toggle('on', c.v.logo !== false); x.classList.toggle('full', !evWide(c.v)); });
+}
+function evAdvance() { const v = evPool().length ? evAfter(evCur ? evCur.v.id : '') : null; if (!v) { evApply(); return; } if (!evNext || evNext.v.id !== v.id) { evClose(evNext); evNext = evOpen(v); } }
+function evDraw(now) { // 행사 영상이 화면을 다 덮고 있으면 true
+  if (!evOn) { if (!evFull) return false; if (now - evFull > 1000) { evFull = 0; [evCur, evOld, evNext].forEach(evClose); evCur = evOld = evNext = null; evg.clearRect(0, 0, evc.width, evc.height); return false; } }
+  else {
+    if (evNext && evNext.ok && (!evCur || evCur.jump || evCur.el.ended || evCur.el.duration - evCur.el.currentTime < EV_FADE / 1000)) { const n = evNext; evNext = null; evShow(n, now); }
+    else if (evCur && !evNext && !evCur.el.loop && evCur.el.duration - evCur.el.currentTime < 8) evAdvance(); // 다음 영상 미리 열기
+    if (evCur && !evEl.classList.contains('on') && !evNote.textContent) { evEl.classList.add('on'); evFull = now; }
+  }
+  if (evCur) {
+    const k = gbClamp(viewScale * (devicePixelRatio || 1), .3, 1), w = Math.round(STAGE_W * k), h = Math.round(PANEL_H * k); if (evc.width !== w || evc.height !== h) { evc.width = w; evc.height = h; }
+    const f = evOld ? gbSmooth(0, 1, Math.min(1, (now - evCur.t) / EV_FADE)) : 1; evg.setTransform(k, 0, 0, k, 0, 0); evg.globalAlpha = 1; evg.clearRect(0, 0, STAGE_W, PANEL_H);
+    const put = (c, a) => { evg.globalAlpha = a; if (!evWide(c.v)) { evg.fillStyle = '#000'; evg.fillRect(0, 0, STAGE_W, PANEL_H); } for (const r of evRects(c.v)) evg.drawImage(c.el, ...r); };
+    if (evOld) put(evOld, evWide(evCur.v) && !evWide(evOld.v) ? 1 - f : 1); put(evCur, f);
+    if (f >= 1 && evOld) { evClose(evOld); evOld = null; }
+  }
+  return evOn && evFull > 0 && now - evFull > 1000;
+}
+function evApply() { // 콘솔 설정과 불러와 둔 영상에 맞춰 켜고 끔. 틀 영상이 없으면 풍등 화면을 그대로 둠
+  const want = gbWallMode(cfg), was = evSel; evSel = want && want !== 'all' && !evList.some(v => v.id === want) ? 'all' : want;
+  const has = evPool().length > 0; evNote.textContent = '';
+  if (PREVIEW && evSel && !has) { evNote.textContent = '외벽에는 행사 영상이 나오고 있어요'; evNote.style.display = 'grid'; evEl.classList.add('on'); }
+  else { evNote.style.display = 'none'; if (evSel && !has) lastErr = '행사 영상이 없어요 (V를 눌러 불러오기)'; }
+  const on = !!evSel && has;
+  if (on && (!evOn || evSel !== was)) {
+    if (!evOn || !evCur || (evSel !== 'all' && evCur.v.id !== evSel)) { evClose(evNext); const v = evPool()[0]; evNext = evOpen(v); if (evCur) evCur.jump = true; }
+    else { evCur.jump = false; evCur.el.loop = evPool().length < 2; if (evNext && evCur.el.loop) { evClose(evNext); evNext = null; } }
+  }
+  if (!on && !evNote.textContent) evEl.classList.remove('on');
+  if (on !== evOn) { evOn = on; if (!on) { evClose(evNext); evNext = null; if (evFull) evFull = performance.now(); } hideReal(); if (!on) { schedule(); if (PREVIEW) previewPoll(); } reportSeen(false); }
+}
+async function evLoad() { try { evList = await GbVideos.list(); } catch (e) { evList = []; lastErr = '행사 영상 보관함을 열 수 없어요'; } evBad.clear(); evApply(); reportSeen(false); }
+// 불러오기 창: 외벽 화면에서 V. 파일은 이 PC의 브라우저 안에만 저장됨
+const evp = document.createElement('div'); evp.id = 'evp';
+evp.innerHTML = `<div class="box"><h2>행사 영상 불러오기</h2><p>고른 영상은 이 PC의 브라우저 안에만 저장되고 인터넷에 올라가지 않아요. 새로고침해도 남아 있어요.<br>재생과 전환은 검수 콘솔의 「외벽 화면」에서 해요. 이 창은 외벽에도 보이니 행사 전에 준비해 주세요.</p><div class="ls"></div>
+  <div class="ft"><button class="add">＋ 영상 추가</button><span class="msg"></span><button class="x">닫기 (V)</button></div><input type="file" accept="video/*" multiple hidden></div>`;
+document.body.append(evp);
+const evMsg = t => { evp.querySelector('.msg').textContent = t; };
+function evPanel() {
+  const ls = evp.querySelector('.ls'); ls.innerHTML = '';
+  evList.forEach((v, i) => {
+    const r = document.createElement('div'); r.className = 'r';
+    r.innerHTML = `<b>${i + 1}</b><span class="nm"></span><span>${Math.round(v.dur)}초</span><select>${Object.entries(FITS).map(([k, t]) => `<option value="${k}">${t}</option>`).join('')}</select><label><input type="checkbox"> 로고 표시</label><button class="up" aria-label="위로">↑</button><button class="rm">빼기</button>`;
+    r.querySelector('.nm').textContent = r.querySelector('.nm').title = v.name;
+    const s = r.querySelector('select'), c = r.querySelector('input'); s.value = FITS[v.fit] ? v.fit : 'auto'; c.checked = v.logo !== false;
+    const save = async (...a) => { try { for (const x of a) await GbVideos.put(x); } catch (e) { evMsg('저장하지 못했어요: ' + e.message); } await evLoad(); for (const c of [evCur, evNext]) if (c) c.v = evList.find(x => x.id === c.v.id) || c.v; if (evCur) evEl.querySelectorAll('.evLogo').forEach(x => { x.classList.toggle('on', evCur.v.logo !== false); x.classList.toggle('full', !evWide(evCur.v)); }); evPanel(); };
+    s.onchange = () => save({ ...v, fit: s.value }); c.onchange = () => save({ ...v, logo: c.checked });
+    r.querySelector('.up').disabled = !i; r.querySelector('.up').onclick = () => save({ ...v, order: evList[i - 1].order }, { ...evList[i - 1], order: v.order });
+    r.querySelector('.rm').onclick = async () => { await GbVideos.del(v.id).catch(() => {}); await evLoad(); if (evOn && evCur && evCur.v.id === v.id) { evClose(evNext); evNext = evOpen(evPool()[0]); evCur.jump = true; } evPanel(); };
+    ls.append(r);
+  });
+}
+const evProbe = (f) => new Promise((res, rej) => { const el = document.createElement('video'), u = URL.createObjectURL(f), end = (fn, x) => { clearTimeout(t); el.onerror = el.onloadeddata = null; el.removeAttribute('src'); el.load(); URL.revokeObjectURL(u); fn(x); };
+  const t = setTimeout(() => end(rej, new Error('시간 초과')), 20000); el.muted = true; el.preload = 'auto'; el.onerror = () => end(rej, new Error('재생할 수 없는 형식'));
+  el.onloadeddata = () => el.videoWidth && isFinite(el.duration) ? end(res, { w: el.videoWidth, h: el.videoHeight, dur: el.duration }) : end(rej, new Error('재생할 수 없는 형식')); el.src = u; });
+async function evAdd(files) {
+  const bad = []; navigator.storage && navigator.storage.persist && navigator.storage.persist().catch(() => {});
+  for (const f of files) { evMsg(`불러오는 중: ${f.name}`);
+    try { const m = await evProbe(f); await GbVideos.put({ id: Math.random().toString(36).slice(2, 8), name: f.name, blob: f, ...m, fit: 'auto', logo: !/로고\s*있음/.test(f.name.normalize('NFC')), order: evList.length ? evList[evList.length - 1].order + 1 : 1 }); await evLoad(); }
+    catch (e) { bad.push(`${f.name} (${e.name === 'QuotaExceededError' ? '저장 공간 부족' : e.message})`); } }
+  evPanel(); evMsg(bad.length ? '불러오지 못했어요: ' + bad.join(', ') + '. H.264 mp4로 바꿔 주세요' : '불러왔어요');
+}
+async function evLoadPv() { const a = await GbVideos.list().catch(() => []); if (a.map(v => v.id + v.fit + v.logo + v.order).join() !== evList.map(v => v.id + v.fit + v.logo + v.order).join()) evLoad(); } // 같은 PC에서 여는 미리보기는 불러온 영상도 함께 보여 줌
+const evToggle = () => { if (PREVIEW) return; if (evp.classList.toggle('on')) { evMsg(''); evPanel(); } };
+evp.querySelector('.x').onclick = evToggle; const evInp = evp.querySelector('input[type=file]'); evp.querySelector('.add').onclick = () => evInp.click(); evInp.onchange = () => { const f = [...evInp.files]; evInp.value = ''; evAdd(f); };
+addEventListener('dragover', e => e.preventDefault()); addEventListener('drop', e => { e.preventDefault(); if (evp.classList.contains('on') && e.dataTransfer.files.length) evAdd([...e.dataTransfer.files]); });
 
 // ===== 외벽 화면 상태 알림: 버전·지금 띄운 메시지를 운영 설정(wall_seen)에 남김 → 검수 콘솔이 '예전 버전/꺼짐/외벽에 없음'을 알려 줌
 let seenSig = '', seenAt = 0;
 function reportSeen(force) {
   if (PREVIEW) return;
   const ids = [...onAir.values()].filter(e => !e.done && !e.test).map(e => e.id).sort();
-  const sig = ids.join(','), now = Date.now();
+  const ev = evList.map(v => [v.id, Math.round(v.dur)]), evNow = evOn && evCur ? evCur.v.id : '';
+  const sig = JSON.stringify([ids, ev, evOn, evNow]), now = Date.now();
   if (!force && sig === seenSig && now - seenAt < 30000) return;
   seenSig = sig; seenAt = now;
-  Relay.setConfig && Relay.setConfig('wall_seen', JSON.stringify({ v: GB_BUILD, t: now, ids, hold: holdMode, test: testOn })).catch(() => {});
+  Relay.setConfig && Relay.setConfig('wall_seen', JSON.stringify({ v: GB_BUILD, t: now, ids, hold: holdMode, test: testOn, ev, evOn, evNow })).catch(() => {});
 }
 setInterval(() => reportSeen(false), 1500);
 // ===== 미리보기 모드: 송출 중(playing) 목록을 벽(side)별로, 송출 시작 순서대로 따라 그림 =====
@@ -458,26 +580,29 @@ async function previewPoll() {
   } catch (e) { lastErr = e.message; }
   pvBusy = false;
 }
-// ===== 단축키: F 전체화면 · D 상태표시 · P 일시정지(브랜딩 영상 구간 등) =====
+// ===== 단축키: V 행사 영상 불러오기 · F 전체화면 · D 상태표시 · P 일시정지(브랜딩 영상 구간 등) =====
 const hud = document.getElementById('hud');
 addEventListener('keydown', e => {
   const k = e.key.toLowerCase();
+  if (k === 'v' || k === 'ㅍ' || (k === 'escape' && evp.classList.contains('on'))) { evToggle(); return; }
+  if (evp.classList.contains('on')) return;
   if (k === 'f') document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen();
   if (k === 'd') hud.style.display = hud.style.display === 'block' ? 'none' : 'block';
   if (k === 'p') { paused = !paused; if (!paused) poll(); }
   if (k === 'r' && e.shiftKey) { lights = 0; try { localStorage.setItem(LS_KEY, 0); } catch (err) {} } // Shift+R: 송출 수 초기화
 });
 setInterval(() => {
-  hud.textContent = `v${GB_BUILD}  mode: ${Relay.mode}${paused ? '  [일시정지]' : ''}  multi: ${multiMode}(cap ${wallCap()}) hold: ${holdMode} pin: ${pins.size} qr: ${gbQr(cfg)} intake: ${cfg.intake}${testOn ? '  [TEST 풍등]' : ''}  lights: ${lights} (Shift+R 초기화)\nreview: ${reviewOff ? 'OFF(바로 송출)' : 'ON'}  queue: ${queue.length}  pending: ${pendingList.length}  ready: ${ready.size}  played: ${played}\n` +
+  hud.textContent = `v${GB_BUILD}  mode: ${Relay.mode}${paused ? '  [일시정지]' : ''}  multi: ${multiMode}(cap ${wallCap()}) hold: ${holdMode} pin: ${pins.size} qr: ${gbQr(cfg)} intake: ${cfg.intake}${testOn ? '  [TEST 풍등]' : ''}${evOn ? '  [행사 영상]' : ''} videos: ${evList.length}(V)  lights: ${lights} (Shift+R 초기화)\nreview: ${reviewOff ? 'OFF(바로 송출)' : 'ON'}  queue: ${queue.length}  pending: ${pendingList.length}  ready: ${ready.size}  played: ${played}\n` +
     panels.map(p => `${p.side}: ${p.real.main ? '#' + p.real.main.id + ' +' + (p.real.list.length - 1) : p.real.list.length || '-'}`).join('  ') + (lastErr ? `\nerr: ${lastErr}` : '');
 }, 500);
 
 function applyReview(c) {
   cfg = Object.assign({ ...DEFAULT_CONFIG }, c); const was = reviewOff; reviewOff = cfg.review_mode === 'off'; if (reviewOff && !was) poll();
-  holdMode = gbHold(cfg); pins = new Set(gbPins(cfg)); multiMode = String(cfg.wall_multi || GB_MAX); setTest(cfg.wall_test === 'on');
+  holdMode = gbHold(cfg); pins = new Set(gbPins(cfg)); multiMode = String(cfg.wall_multi || GB_MAX); setTest(cfg.wall_test === 'on'); evApply();
   if (!PREVIEW) for (const p of panels) if (p.real.list.length) trim(p.real);
   syncScene(); schedule(); checkReload(cfg);
 }
+evLoad(); if (PREVIEW) setInterval(evLoadPv, 5000);
 tickClock(); setInterval(tickClock, 500); setInterval(syncScene, 500);
 glStage.load(true).then(s => { // 그래픽 재료를 못 받았으면(네트워크 등) 잠시 뒤 다시 시도
   if (!s.ok) { lastErr = '풍등 그래픽을 불러오지 못했어요'; setTimeout(() => location.reload(), 10000); return; }
