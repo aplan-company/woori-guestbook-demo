@@ -12,8 +12,8 @@
   #stage { position:absolute; left:0; top:0; transform-origin:0 0; }
   #gl { position:absolute; left:0; top:0; width:100%; height:100%; }
   /* 밤하늘: 위는 은하수, 풍등이 떠 있는 동안에는 어두워지고 금빛 연기가 흐름 */
-  .bg { position:absolute; top:0; overflow:hidden; background:#07060a; }
-  .bg::before { content:""; position:absolute; left:-8%; right:-8%; top:-2%; height:150%; background:url(assets/lantern/sky.webp) 50% 0/100% 100% no-repeat; opacity:.95; transition:opacity 2.5s; animation:drift 60s ease-in-out infinite alternate; }
+  .bg { position:absolute; top:0; overflow:hidden; background:#1a110a; }
+  .bg::before { content:""; position:absolute; left:-8%; right:-8%; top:-2%; height:150%; background:url(assets/lantern/sky.webp) 50% 0/100% 100% no-repeat; opacity:.95; mix-blend-mode:screen; transition:opacity 2.5s; animation:drift 60s ease-in-out infinite alternate; }
   .bg.busy::before { opacity:.4; }
   @keyframes drift { from { transform:translate3d(-2%,0,0); } to { transform:translate3d(2%,-5%,0); } }
   .panel { position:absolute; top:0; overflow:hidden; }
@@ -46,11 +46,10 @@
   .left2 { margin-top:14px; font-size:136px; font-weight:700; line-height:1.1; color:var(--gold); letter-spacing:-.02em; font-variant-numeric:tabular-nums; text-shadow:0 0 60px rgba(255,160,60,.45); }
   .left2 small { font-size:.5em; margin:0 .18em 0 .04em; }
   .left3 { margin-top:34px; font-size:38px; color:var(--soft); font-weight:400; }
-  /* 하단: 슬로건 + 로고 (왼쪽 외벽 예술의전당 · 오른쪽 외벽 우리금융그룹) */
-  .foot { position:absolute; left:0; right:0; bottom:0; height:420px; background:linear-gradient(rgba(7,6,10,0), rgba(7,6,10,.82) 62%, rgba(7,6,10,.9)); text-align:center; }
+  /* 하단: 슬로건 + 로고 (참여 콘텐츠이므로 양쪽 외벽 모두 우리금융그룹만) */
+  .foot { position:absolute; left:0; right:0; bottom:0; height:420px; background:linear-gradient(rgba(14,9,5,0), rgba(14,9,5,.82) 62%, rgba(14,9,5,.9)); text-align:center; }
   .slogan { position:absolute; left:0; right:0; top:214px; font-size:62px; font-weight:700; line-height:1.1; transition:opacity .9s; }
   .foot img { position:absolute; left:50%; bottom:58px; height:50px; transform:translateX(-50%); }
-  .foot img.sac { height:56px; bottom:55px; }
   .panel.qrOn .slogan { opacity:0; }
   #hud { position:fixed; left:10px; bottom:8px; color:#ffd88a; font:12px/1.4 monospace; background:#000a; padding:6px 10px; display:none; white-space:pre; z-index:9; }
 </style>
@@ -280,7 +279,7 @@ function localRelay() {
   };
 }
 
-const GB_BUILD = '1224-1632'; // 빌드 버전 (build_repo.py가 '월일-시분'으로 채움) — 콘솔이 외벽 화면 버전과 비교
+const GB_BUILD = '1227-2058'; // 빌드 버전 (build_repo.py가 '월일-시분'으로 채움) — 콘솔이 외벽 화면 버전과 비교
 // 새 버전 자동 반영: 1분마다 이 페이지의 최신 파일을 캐시 없이 받아 버전이 바뀌었으면 새로고침 (외벽·콘솔 전용)
 // 외벽은 새로고침해도 떠 있던 메시지를 그대로 이어서 띄우므로 안전. 받아 둔 최신 파일이 브라우저 캐시를 갱신해서 새로고침하면 바로 새 버전
 function gbAutoUpdate(ms = 60000) {
@@ -568,7 +567,7 @@ const glc = document.createElement('canvas'); glc.id = 'gl'; stage.append(glc);
 const panels = SIDES.map((side, idx) => {
   const el = document.createElement('div'); el.className = 'panel'; el.style.cssText = `left:${idx * PANEL_W}px;width:${PANEL_W}px;height:${PANEL_H}px`;
   el.innerHTML = `
-  <div class="foot"><div class="slogan">2027 새해, 우리는 해</div>${side === 'L' ? '<img class="sac" src="assets/sac_white.png" alt="예술의전당">' : '<img src="assets/ci_white.png" alt="우리금융그룹">'}</div>
+  <div class="foot"><div class="slogan">2027 새해, 우리는 해</div><img src="assets/ci_white.png" alt="우리금융그룹"></div>
   <div class="scene sc-qr" data-s="qr">
     <div class="pill">우리 새해 풍등제</div>
     <h1 style="--n:1">새해를 비출<br>나만의 <em>풍등</em>을<br>만들어 보세요.</h1>
