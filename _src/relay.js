@@ -220,7 +220,8 @@ function gbAutoUpdate(ms = 60000) {
   if (location.protocol === 'file:' || GB_BUILD.startsWith('__')) return;
   setInterval(async () => {
     try {
-      const r = await fetch(location.pathname, { cache: 'reload' }); if (!r.ok) return;
+      const r = await fetch(location.href, { cache: 'reload' }); // 주소 뒤 ?facade 등까지 같아야 새로고침했을 때 새 파일이 나옴(다르면 새로고침이 되풀이됨)
+      if (!r.ok) return;
       const m = (await r.text()).match(/const GB_BUILD = '(\d{4}-\d{4})'/);
       if (m && m[1] !== GB_BUILD) location.reload();
     } catch (e) {}

@@ -47,9 +47,9 @@ class GbFront {
 }
 
 class GbStage {
-  // Y: 그릴 때 아래로 내리는 거리 (외벽 전체 화면에서 벽이 시작하는 높이)
+  // X·Y·K: 이제부터 그리는 것의 시작 자리와 크기 배율 (외벽 전체 화면에서 벽마다 자리와 크기가 다름). at()으로 바꿈
   constructor(canvas, smooth = true) {
-    this.c = canvas; this.Y = 0; this.ok = false; this.textures = new Map();
+    this.c = canvas; this.at(0, 0); this.ok = false; this.textures = new Map();
     const opt = { alpha: true, premultipliedAlpha: true, antialias: smooth, powerPreference: 'high-performance' };
     const gl = this.gl = canvas.getContext('webgl2', opt) || canvas.getContext('webgl', opt); if (!gl) return;
     this.gl2 = typeof WebGL2RenderingContext !== 'undefined' && gl instanceof WebGL2RenderingContext;
@@ -112,11 +112,12 @@ class GbStage {
     const gl = this.gl, cw = Math.round(W * scale), ch = Math.round(H * scale); if (this.c.width !== cw || this.c.height !== ch) { this.c.width = cw; this.c.height = ch; }
     this.W = W; this.H = H; this.S = scale; gl.viewport(0, 0, cw, ch); gl.disable(gl.SCISSOR_TEST); gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT); this.k = 0;
   }
-  clip(x, y, w, h) { const gl = this.gl, s = this.S; y += this.Y; this.flush(); gl.enable(gl.SCISSOR_TEST); gl.scissor(Math.round(x * s), Math.round((this.H - y - h) * s), Math.round(w * s), Math.round(h * s)); }
+  at(X, Y, K = 1) { this.X = X; this.Y = Y; this.K = K; }
+  clip(x, y, w, h) { const gl = this.gl, s = this.S, K = this.K; x = x * K + this.X; y = y * K + this.Y; w *= K; h *= K; this.flush(); gl.enable(gl.SCISSOR_TEST); gl.scissor(Math.round(x * s), Math.round((this.H - y - h) * s), Math.round(w * s), Math.round(h * s)); }
   noClip() { this.flush(); this.gl.disable(this.gl.SCISSOR_TEST); }
   quad(x, y, w, h, u0, v0, u1, v1, r, g, b, a, rot = 0) {
     if (this.k + 48 > this.data.length) this.flush();
-    const c = Math.cos(rot), s = Math.sin(rot), hw = w / 2, hh = h / 2, d = this.data; let k = this.k; y += this.Y;
+    const c = Math.cos(rot), s = Math.sin(rot), K = this.K, hw = w * K / 2, hh = h * K / 2, d = this.data; let k = this.k; x = x * K + this.X; y = y * K + this.Y;
     for (const [i, j] of GB_QUAD) { const X = (i ? hw : -hw), Y = (j ? hh : -hh); d[k++] = x + X * c - Y * s; d[k++] = y + X * s + Y * c; d[k++] = i ? u1 : u0; d[k++] = j ? v1 : v0; d[k++] = r; d[k++] = g; d[k++] = b; d[k++] = a; }
     this.k = k;
   }
@@ -131,7 +132,7 @@ class GbStage {
     gl.drawArrays(gl.TRIANGLES, 0, this.k / 8); gl.disableVertexAttribArray(2); this.k = 0;
   }
   haze(x, y, w, h, t, a = 1) { // 금빛 연기가 천천히 흐르는 배경
-    this.clip(x, y, w, h); const gl = this.gl, P = this.pHaze, s = this.S; gl.viewport(Math.round(x * s), Math.round((this.H - y - this.Y - h) * s), Math.round(w * s), Math.round(h * s));
+    this.clip(x, y, w, h); const gl = this.gl, P = this.pHaze, s = this.S, K = this.K; gl.viewport(Math.round((x * K + this.X) * s), Math.round((this.H - y * K - this.Y - h * K) * s), Math.round(w * K * s), Math.round(h * K * s));
     gl.useProgram(P.p); gl.uniform1i(P.u.T, 0); gl.uniform1i(P.u.U, 1); gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, this.t_hazeA); gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, this.t_hazeB);
     gl.uniform2f(P.u.S, .34, .6); gl.uniform4f(P.u.O, .25 + .2 * Math.sin(t * .043 + x), .18 + .14 * Math.cos(t * .031), .28 - .2 * Math.sin(t * .037 + 1.3), .22 - .16 * Math.cos(t * .027 + x)); gl.uniform1f(P.u.A, a);
     gl.bindBuffer(gl.ARRAY_BUFFER, this.bUnit); gl.enableVertexAttribArray(0); gl.disableVertexAttribArray(1); gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
@@ -144,7 +145,7 @@ class GbStage {
     this.flush();
     const gl = this.gl, h = w * GB_LANTERN.h;
     const run = (P, t0, t1, a, grid) => {
-      gl.useProgram(P.p); gl.uniform2f(P.u.R, this.W, this.H); gl.uniform4f(P.u.B, x, y + this.Y, w, h); gl.uniform2f(P.u.O, Math.cos(rot), Math.sin(rot));
+      gl.useProgram(P.p); gl.uniform2f(P.u.R, this.W, this.H); gl.uniform4f(P.u.B, x * this.K + this.X, y * this.K + this.Y, w * this.K, h * this.K); gl.uniform2f(P.u.O, Math.cos(rot), Math.sin(rot));
       const q = from || [0, 0, 0, 0]; if (P.u.Q) gl.uniform4f(P.u.Q, q[0], q[1], q[2], q[3]); gl.uniform1f(P.u.M, grid ? morph : 1);
       gl.uniform1f(P.u.L, lit); gl.uniform1f(P.u.F, flick); gl.uniform1f(P.u.A, a); gl.uniform1i(P.u.T, 0); gl.uniform1i(P.u.U, 1);
       gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, t1); gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, t0);
