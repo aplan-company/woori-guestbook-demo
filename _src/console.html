@@ -102,7 +102,7 @@
     <span class="mode" id="evHint"></span>
   </div>
   <div class="hrow">
-    <div class="seg" id="multiSeg" title="벽 한 면에 함께 떠 있는 풍등 수예요 (가운데 큰 풍등 1개 포함, 최대 10개). 넘으면 오래된 풍등부터 하늘로 날아가요. 자동은 대기 인원에 따라 1~10개로 조절해요"><span>벽마다 함께 띄우기</span><button data-step="-1" aria-label="하나 줄이기">−</button><b id="multiN" class="mn">10</b><button data-step="1" aria-label="하나 늘리기">＋</button><button data-v="auto">자동</button></div>
+    <div class="seg" id="multiSeg" title="벽 한 면에 함께 떠 있는 풍등 수예요 (가운데 큰 풍등 1개 포함, 최대 10개). 넘으면 오래된 풍등부터 사라져요. 자동은 대기 인원에 따라 1~10개로 조절해요"><span>벽마다 함께 띄우기</span><button data-step="-1" aria-label="하나 줄이기">−</button><b id="multiN" class="mn">10</b><button data-step="1" aria-label="하나 늘리기">＋</button><button data-v="auto">자동</button></div>
     <div class="seg" id="qrSeg" title="자동: 왼쪽 벽에 떠 있는 풍등이 없을 때 QR 안내가 나와요. 켜기: 왼쪽 벽은 QR 안내만, 풍등은 오른쪽 벽에만 나와요. 끄기: QR 안내를 띄우지 않아요"><span>왼쪽 벽 QR 안내</span><button data-v="auto">자동</button><button data-v="on">켜기</button><button data-v="off">끄기</button></div>
     <button class="mswitch" id="testBtn" title="실제 참여자 없이 외벽 연출을 확인해요. 켜면 TEST 풍등이 차례로 떠오르고, 끄면 바로 사라져요 (서버 기록·파기와 무관)"><span>테스트 풍등</span><span class="tg"></span></button>
     <button class="mswitch" id="pvswitch" title="외벽 송출 화면이 지금 어떻게 보이는지 작은 창으로 확인해요. 보기 전용이라 송출에는 영향이 없어요"><span>외벽 미리보기</span><span class="tg"></span></button>
@@ -111,7 +111,7 @@
 </header>
 <section class="air" id="air">
   <div class="airHd"><b>지금 외벽에</b><span class="cnt" id="n-air">0</span>
-    <div class="hold" id="holdSeg" title="풍등 하나가 벽 가운데에 크게 머무는 시간이에요. 다음 풍등이 오면 작아지며 뒤쪽 풍등들과 섞여요"><span>가운데 머무는 시간</span><button data-v="5">5초</button><button data-v="10">10초</button><button data-v="30">30초</button><button data-v="60">1분</button><button data-v="keep">계속</button></div>
+    <div class="hold" id="holdSeg" title="풍등 하나가 벽 가운데에 크게 머무는 시간이에요. 그 뒤에는 물러나 제자리에서 둥실둥실 떠 있고, 새 풍등이 올 때마다 조금씩 멀어져요"><span>가운데 머무는 시간</span><button data-v="5">5초</button><button data-v="10">10초</button><button data-v="30">30초</button><button data-v="60">1분</button><button data-v="keep">계속</button></div>
     <span class="hint" id="holdHint"></span>
     <span class="wallSt" id="wallSt" title="외벽 송출 화면(송출 PC)이 보내는 신호예요">외벽 화면 확인 중…</span>
     <button class="dropAll" id="dropAll" title="외벽에 떠 있는 풍등를 모두 내리고 파기해요. 실수 방지를 위해 두 번 눌러야 실행돼요">모두 내리기</button></div>
@@ -380,7 +380,7 @@ const HOLD_HINT = { '5': '5초', '10': '10초', '30': '30초', '60': '1분' };
 function renderHold(cfg) {
   holdV = gbHold(cfg); pinIds = gbPins(cfg);
   document.querySelectorAll('#holdSeg button').forEach(b => b.classList.toggle('on', b.dataset.v === holdV));
-  document.getElementById('holdHint').textContent = (holdV === 'keep' ? '다음 풍등이 올 때까지 가운데에 떠 있어요' : `${HOLD_HINT[holdV]} 뒤 다음 풍등이 오면 뒤쪽으로 옮겨 가요`) + ' · 📌고정하면 내릴 때까지 남아요';
+  document.getElementById('holdHint').textContent = (holdV === 'keep' ? '다음 풍등이 올 때까지 가운데에 떠 있어요' : `${HOLD_HINT[holdV]} 뒤 물러나 자리를 잡아요`) + ' · 📌고정하면 내릴 때까지 남아요';
   for (const [id, a] of airCards) setPinUi(a, pinIds.includes(id));
 }
 document.querySelectorAll('#holdSeg button').forEach(b => b.onclick = async () => {

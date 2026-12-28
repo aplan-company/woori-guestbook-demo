@@ -168,7 +168,7 @@
 <video id="review" playsinline muted autoplay loop></video><img id="reviewImg" alt="">
 <canvas id="gl" aria-hidden="true"></canvas>
 <div id="livePill"><span class="pill"><i class="dot"></i><span id="liveTxt">LIVE</span></span></div>
-<div class="ver">v1227-2115</div>
+<div class="ver">v1228-1144</div>
 
 <!-- 0. 타이틀 -->
 <section id="s-title" class="screen on">
@@ -342,7 +342,7 @@ const USE_SB = !API && !QS.has('local') && typeof SB_URL !== 'undefined' && SB_U
 const Relay = API ? gasRelay(API) : USE_SB ? supabaseRelay(SB_URL, SB_KEY, STAFF_KEY) : (LOCAL_OK ? localRelay() : null);
 const RELAY_KEY = API || (USE_SB ? SB_URL : 'local'); // 접수 기록이 어느 중간지점 것인지 구분
 
-const GB_MAX = 10; // 벽 한 면에 함께 띄우는 풍등 최대 개수 (가운데 큰 풍등 1 + 뒤쪽 작은 풍등 9)
+const GB_MAX = 10; // 벽 한 면에 함께 띄우는 풍등 최대 개수 (가운데 큰 풍등 1 + 자리 잡은 풍등 9)
 // ===== 좌·우 외벽 배정: 승인되는 순간 정해서 관객 폰에 「왼쪽/오른쪽 외벽」을 미리 안내 =====
 // 기다리는 풍등이 적은 벽으로, 같으면 직전과 반대 벽으로 번갈아. QR 안내가 나오는 왼쪽 벽은 되도록 비워 둠
 // items: 지금 승인 대기(approved)·송출 중(playing)인 목록 {side, status, updatedAt}
@@ -537,7 +537,7 @@ function localRelay() {
   };
 }
 
-const GB_BUILD = '1227-2115'; // 빌드 버전 (build_repo.py가 '월일-시분'으로 채움) — 콘솔이 외벽 화면 버전과 비교
+const GB_BUILD = '1228-1144'; // 빌드 버전 (build_repo.py가 '월일-시분'으로 채움) — 콘솔이 외벽 화면 버전과 비교
 // 새 버전 자동 반영: 1분마다 이 페이지의 최신 파일을 캐시 없이 받아 버전이 바뀌었으면 새로고침 (외벽·콘솔 전용)
 // 외벽은 새로고침해도 떠 있던 메시지를 그대로 이어서 띄우므로 안전. 받아 둔 최신 파일이 브라우저 캐시를 갱신해서 새로고침하면 바로 새 버전
 function gbAutoUpdate(ms = 60000) {
