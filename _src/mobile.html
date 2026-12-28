@@ -147,7 +147,9 @@
   .prog { width:min(252px,70%); height:4px; margin:18px auto 0; border-radius:2px; background:rgba(255,220,160,.2); overflow:hidden; } .prog i { display:block; height:100%; width:0; border-radius:2px; background:linear-gradient(90deg,#ffe0a0,var(--gold2)); transition:width .5s linear; }
   .err { color:var(--red); font-size:13.5px; margin-top:12px; }
   body[data-view="float"] #s-wait .top { height:55vh; } body[data-view="dot"] #s-wait .top { height:calc(var(--wb,48vh) - 6px); }
-  body[data-view="scan"] #s-wait .g2, body[data-view="send"] #s-wait .g2 { flex:0 0 11vh; } body[data-view="rise"] #s-wait .g2 { flex:0 0 19vh; } body[data-view="float"] #s-wait .g1, body[data-view="dot"] #s-wait .g1 { flex:0 0 0; } body[data-view="done"] #s-wait .g2 { flex:0 0 6vh; }
+  body[data-view="scan"] #s-wait .g2, body[data-view="send"] #s-wait .g2 { flex:0 0 11vh; } body[data-view="rise"] #s-wait .g2 { flex:0 0 19vh; } body[data-view="float"] #s-wait .g1, body[data-view="dot"] #s-wait .g1 { flex:0 0 0; } body[data-view="done"] #s-wait .g2 { flex:0 0 3.2vh; }
+  @media (max-width:350px) { body[data-view="done"] .state { font-size:19px; } }
+  .bye { display:none; margin:14px 0 0; font-size:13px; color:var(--dim); } body[data-view="done"] .bye { display:block; } #b-keepAgain + #b-again { margin-top:10px; } #againAsk .btn.line { flex:0 0 42%; }
   body:not([data-view="done"]):not([data-view="reject"]) #s-wait .foot { visibility:hidden; }
   #livePill { position:fixed; z-index:3; left:0; right:0; text-align:center; opacity:0; transition:opacity .6s; pointer-events:none; } body[data-view="dot"] #livePill { opacity:1; }
   /* 기념 영상 저장 창 */
@@ -286,8 +288,9 @@
   <div class="grow g2"></div>
   <button class="btn" id="b-retry" style="display:none">다시 보내기</button>
   <button class="btn" id="b-remake" style="display:none">다시 만들기</button>
-  <button class="btn" id="b-keepAgain" style="display:none">기념 영상 저장하기</button>
-  <button class="link" id="b-again" style="display:none">새로 참여하기</button>
+  <button class="btn" id="b-keepAgain" style="display:none">내 풍등 사진첩에 저장</button>
+  <button class="btn line" id="b-again" style="display:none">새 풍등 또 띄우기</button>
+  <p class="bye">이제 이 창을 닫으셔도 돼요.</p>
   <div class="foot"><img src="assets/ci_white.png" alt="우리금융그룹"></div>
 </section>
 
@@ -306,6 +309,10 @@
     <div><b>내 풍등, 간직할까요?</b><p id="keepDesc">풍등 영상을 사진첩에 저장할 수 있어요.</p></div></div>
   <div class="keepBar" id="keepBar"><i></i></div>
   <div class="row"><button class="btn line" id="b-keepNo">괜찮아요</button><button class="btn" id="b-keepYes">영상 저장하기</button></div>
+</div></div>
+<div class="sheetWrap" id="againAsk"><div class="sheet">
+  <div class="keep"><div><b>아직 저장하지 않았어요</b><p>새로 만들면 지금 풍등은 다시 저장할 수 없어요.<br>외벽에 띄운 풍등에는 영향이 없어요.</p></div></div>
+  <div class="row"><button class="btn line" id="b-againGo">새로 만들기</button><button class="btn" id="b-againSave">먼저 저장하기</button></div>
 </div></div>
 <div class="mode" id="mode"></div>
 
@@ -355,7 +362,7 @@ const VIEWS = {
   cam:     { pan: .8,  a: 0,   b: 0,  hi: 0,   v: 1,   d: .1 },  review: { pan: .8,  a: .8, b: 0, hi: 0, v: 1, d: 1.2 },
   send:    { pan: .72, a: .8,  b: 0,  hi: 0,   v: 1,   d: 1.4 }, scan:   { pan: .72, a: .85, b: 0, hi: 0, v: 1, d: 1.4 },
   rise:    { pan: 0,   a: 1,   b: 1,  hi: .62, v: 5,   d: 3.4 }, float:  { pan: 0,   a: 1,  b: 1, hi: .84, v: 1.1, d: 2.6 },
-  dot:     { pan: .08, a: .5,  b: 0,  hi: .2,  v: 1,   d: 1.8 }, done:   { pan: 0,   a: .8, b: .42, hi: .48, v: 1, d: 2.6 },
+  dot:     { pan: .08, a: .5,  b: 0,  hi: .2,  v: 1,   d: 1.8 }, done:   { pan: 0,   a: .8, b: .42, hi: .84, v: 1, d: 2.6 },
   reject:  { pan: .7,  a: .35, b: 0,  hi: 0,   v: .7,  d: 2 },   none:   { pan: .72, a: .5, b: 0, hi: 0, v: .8, d: 1.2 },
   closed:  { pan: .1,  a: .9,  b: .7, hi: .2,  v: .8,  d: 2 },
 };
@@ -380,7 +387,7 @@ function goal() { // 장면마다 내 풍등이 있을 자리
     case 'none': return sit(34, ct - 34, .7, 0, 0);
     case 'rise': return { ...sit(H * .16, ct - 40, .52, 1, 0) };
     case 'float': return sit(H * .07, ct - 26, .6, 1, 0); // 송출 대기: 가운데에 크게
-    case 'done': return { x: W * .59, y: H * .13, w: Math.min(W * .19, H * .09), lit: 1, alpha: 1, plain: 0 };
+    case 'done': return sit(H * .06, ct - 24, .56, 1, 0);
     case 'dot': { const b = box(); return { x: b.x + b.w / 2, y: b.y + b.h * .47, w: Math.min(b.w * .8, b.h * .56), lit: 1, alpha: 1, plain: 0 }; }
     case 'cam': return { x: W / 2, y: H * .4, w: W * .84, lit: 0, alpha: 0, plain: 0 };
     default: return { x: W * .5, y: H * 1.5, w: W * .7, lit: 1, alpha: 1, plain: 1 };
@@ -683,7 +690,10 @@ async function send() {
   }
 }
 $('b-retry').onclick = send;
-$('b-again').onclick = () => { localStorage.removeItem('woori-gb'); location.reload(); };
+const again = () => { localStorage.removeItem('woori-gb'); if (view === 'done') try { sessionStorage.setItem('woori-remake', 'consent'); } catch (e) {} location.reload(); }; // 새 참여: 동의부터 (다른 사람이 이어서 찍을 수도 있어서)
+$('b-again').onclick = () => { if (view === 'done' && recBlob && !keep.done) $('againAsk').classList.add('on'); else again(); };
+$('b-againGo').onclick = again; $('b-againSave').onclick = () => { $('againAsk').classList.remove('on'); $('b-keepAgain').onclick(); };
+$('againAsk').onclick = (e) => { if (e.target === $('againAsk')) $('againAsk').classList.remove('on'); };
 $('b-remake').onclick = () => { try { sessionStorage.setItem('woori-remake', '1'); } catch (e) {} location.reload(); }; // 동의는 이미 했으니 한마디부터
 
 const sideName = (s) => s === 'L' ? '왼쪽 외벽' : s === 'R' ? '오른쪽 외벽' : '외벽';
@@ -712,12 +722,13 @@ function apply(s) {
   if (s.status === 'played') complete();
 }
 // 송출 중: 가운데에 크게 떠 있는 시간(콘솔 「머무는 시간」)을 보여 주고, 끝나면 완료 안내로
+const KEEP_LIVE = 15; // 콘솔 「머무는 시간」이 「계속」일 때 폰에서 송출 중 화면을 보여 주는 시간(초)
 function startLive(s) {
   const hold = gbHold(cfg), sec = hold === 'keep' ? 0 : +hold + 1, late = s.updatedAt ? gbClamp((Date.now() - s.updatedAt) / 1000, 0, 4) : 0;
   live = { t0: Date.now() - late * 1000, sec }; buttons();
   $('liveTxt').textContent = `LIVE · ${sideName(s.side)}에서 빛나는 중`;
   wait('dot', { title: '당신의 빛이 우리의<br>하늘로 <em>떠오릅니다.</em>', desc: `서예박물관 <b>${sideName(s.side)}</b>을 봐 주세요!`, sub: sec ? '&nbsp;' : '', prog: !!sec });
-  const tick = () => { if (!live) return; if (!sec) return;
+  const tick = () => { if (!live) return; if (!sec) { setTimeout(() => { if (live && view === 'dot') complete(); }, KEEP_LIVE * 1000); return; } // 「계속」: 풍등은 외벽에 남아 있고, 폰은 마무리 화면으로
     const el = (Date.now() - live.t0) / 1000, left = Math.max(0, Math.ceil(sec - el)); $('w-prog').firstElementChild.style.width = gbClamp(el / sec) * 100 + '%';
     $('w-sub').textContent = `송출 중 · 남은 시간 0:${String(left).padStart(2, '0')}`; if (el < sec) setTimeout(tick, 250); else setTimeout(() => complete(), 1200); };
   tick(); setTimeout(keepAsk, 1800);
@@ -725,7 +736,8 @@ function startLive(s) {
 function finish() { clearInterval(pollTimer); localStorage.removeItem('woori-gb'); $('w-err').textContent = ''; live = null; }
 function complete() {
   finish(); if (view === 'done') return;
-  wait('done', { title: '우리의 소망이 모여<br>2027년, <em>새로운 해</em>를 밝힙니다.', desc: '당신의 풍등은 오늘 밤하늘에 남아 있어요.' });
+  wait('done', { title: '우리의 소망이 모여<br>2027년, <em>새로운 해</em>를 밝힙니다.', desc: '함께해 주셔서 감사합니다.' });
+  if (!keep.busy) keepClose(); // 저장은 마지막 화면의 버튼으로 이어서
   doneButtons();
 }
 function doneButtons() { if (view === 'done') recBlob && !keep.done ? buttons('b-keepAgain', 'b-again') : buttons('b-again'); }
@@ -831,7 +843,7 @@ Relay.getConfig && Relay.getConfig().then(applyConfig).catch(() => {});
 setInterval(() => Relay.getConfig && Relay.getConfig().then(applyConfig).catch(() => {}), 20000);
 // 다시 접속하면 항상 첫 화면부터 (이전 접수 기록은 지움). 반려 뒤 「다시 만들기」는 한마디 쓰기부터
 localStorage.removeItem('woori-gb-id'); localStorage.removeItem('woori-gb');
-try { if (sessionStorage.getItem('woori-remake')) { sessionStorage.removeItem('woori-remake'); show('s-msg'); } } catch (e) {}
+try { const rm = sessionStorage.getItem('woori-remake'); if (rm) { sessionStorage.removeItem('woori-remake'); show(rm === 'consent' ? 's-consent' : 's-msg'); } } catch (e) {}
 frame();
 </script>
 </body>
