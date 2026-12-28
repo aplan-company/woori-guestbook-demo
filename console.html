@@ -342,14 +342,15 @@ function localRelay() {
   };
 }
 
-const GB_BUILD = '1228-1943'; // 빌드 버전 (build_repo.py가 '월일-시분'으로 채움) — 콘솔이 외벽 화면 버전과 비교
+const GB_BUILD = '1228-2002'; // 빌드 버전 (build_repo.py가 '월일-시분'으로 채움) — 콘솔이 외벽 화면 버전과 비교
 // 새 버전 자동 반영: 1분마다 이 페이지의 최신 파일을 캐시 없이 받아 버전이 바뀌었으면 새로고침 (외벽·콘솔 전용)
 // 외벽은 새로고침해도 떠 있던 메시지를 그대로 이어서 띄우므로 안전. 받아 둔 최신 파일이 브라우저 캐시를 갱신해서 새로고침하면 바로 새 버전
 function gbAutoUpdate(ms = 60000) {
   if (location.protocol === 'file:' || GB_BUILD.startsWith('__')) return;
   setInterval(async () => {
     try {
-      const r = await fetch(location.pathname, { cache: 'reload' }); if (!r.ok) return;
+      const r = await fetch(location.href, { cache: 'reload' }); // 주소 뒤 ?facade 등까지 같아야 새로고침했을 때 새 파일이 나옴(다르면 새로고침이 되풀이됨)
+      if (!r.ok) return;
       const m = (await r.text()).match(/const GB_BUILD = '(\d{4}-\d{4})'/);
       if (m && m[1] !== GB_BUILD) location.reload();
     } catch (e) {}
