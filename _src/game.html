@@ -149,7 +149,7 @@ const panels = SIDES.map((side, idx) => {
     <div class="left1" style="--n:3">2027년까지</div><div class="left2" style="--n:3">-</div><div class="left3" style="--n:4"></div>
   </div>`;
   stage.append(el);
-  // real: 실제 풍등, test: 검수 콘솔 「테스트 풍등」. main은 가운데 큰 풍등, 나머지는 뒤쪽 작은 풍등
+  // real: 실제 풍등, test: 검수 콘솔 「테스트 풍등」. main은 가운데 큰 풍등, 나머지는 벽 곳곳에 자리 잡은 풍등
   return { side, idx, el, bg: bgs[idx], ox: idx * PANEL_W, real: { list: [], main: null }, test: { list: [], main: null }, loading: false, calm: 1, qrA: 0, emptyT: 0, testT: 0, testN: idx * 3 };
 });
 
@@ -275,43 +275,62 @@ function wallCap() {
   return Math.max(1, Math.min(GB_MAX, +multiMode || GB_MAX));
 }
 // ===== 풍등 연출 =====
-// 새 풍등이 아래에서 떠올라 가운데에 크게 머무르고, 다음 풍등이 준비되면 작아지며 뒤쪽 풍등들 사이로 섞여 천천히 위로 올라감.
-// 「동시 송출」 개수를 넘으면 가장 오래된 풍등부터 하늘 위로 날아가고, 이때 송출 완료(파기)로 처리됨.
-// 머무는 시간 'keep': 다음 풍등이 올 때까지 가운데에 계속 (최소 10초). 📌고정된 풍등은 스태프가 내릴 때까지 남음(뒤쪽으로는 이동)
+// 새 풍등이 아래에서 떠올라 가운데에 크게 머무르고, 머무는 시간이 지나면 물러나 벽 전체(가운데 포함)에 고르게 자리 잡음.
+// 자리 잡은 풍등은 다음 풍등이 들어올 때까지 제자리에서 둥실거리기만 하고, 새 풍등이 올 때마다 한 단계씩 멀어짐(작아짐). 하나는 아래쪽에 아주 가깝게 떠 있음.
+// 「동시 송출」 개수를 넘으면 가장 오래된(가장 먼) 풍등부터 사라지고, 이때 송출 완료(파기)로 처리됨.
+// 머무는 시간 'keep': 다음 풍등이 올 때까지 가운데에 계속 (최소 10초). 📌고정된 풍등은 스태프가 내릴 때까지 남음(자리는 옮겨 감)
 let holdMode = '10', pins = new Set(), testOn = false, testT0 = 0, evOn = false, hid = false, hidT0 = 0; // hid: 테스트 풍등·행사 영상 때문에 실제 풍등이 가려져 있음
 const onAir = new Map(); // id → 풍등
 const MIN_SHOW = 10000;  // 계속 모드에서 교대되기 전 최소 노출 시간
 const LINGER = 20000;    // 다음 풍등이 없을 때 머무는 시간이 지난 뒤 더 떠 있는 시간. 지나면 벽을 비우고 대기 화면(QR 안내)으로
 const holdMs = () => holdMode === 'keep' ? MIN_SHOW : (+holdMode || 10) * 1000;
-const MAIN = [540, 868, 612];
-const SLOTS = [ // 뒤쪽 풍등 자리 [가로 중심, 세로 중심, 너비]: 왼쪽 줄 · 오른쪽 줄 (아래에서 위로)
-  [[176, 1300, 238], [226, 1024, 190], [186, 722, 208], [280, 352, 230], [170, 62, 192]],
-  [[904, 1452, 248], [924, 1138, 178], [890, 862, 190], [852, 520, 216], [914, 158, 206]]];
+const MAIN = [540, 820, 640];
+const DEPTH = [345, 300, 250, 212, 182, 160, 142, 130, 122]; // 자리 잡은 풍등의 너비: 최근에 온 것부터
+const NEAR_W = 492, NEAR_MIN = 4, NEAR_TURNS = 4;            // 아주 가까운 풍등: 4개 이상 떠 있을 때 하나, 새 풍등 4번이 지나면 교대
+const HOMES = [[540, 745], [185, 935], [895, 560], [540, 365], [885, 1000], [190, 550], [180, 175], [900, 185], [330, 1290], [700, 1280]]; // 처음 자리 후보
 const glStage = new GbStage(glc);
 const cleanMsg = (it) => String(it.message || '');
 function makeLantern(it, src, isPhoto) {
-  const e = { id: it.id, it, src, isPhoto, test: !!it.test, front: new GbFront(768, cleanMsg(it)), start: performance.now(), mainT: performance.now(), backT: 0, col: -1, done: false, remote: false, gone: 0,
+  const e = { id: it.id, it, src, isPhoto, test: !!it.test, front: new GbFront(768, cleanMsg(it)), start: performance.now(), mainT: performance.now(), seq: 0, s: null, near: false, nearN: 0, fade: false, done: false, remote: false, gone: 0,
     x: MAIN[0], y: 2420, w: 360, vx: 0, vy: 0, vw: 0, a: 1, dim: 1, ph: Math.random() * 6.28, n: Math.floor(Math.random() * 3), finish: () => release(e) };
   document.fonts && document.fonts.load('40px NanumPen', cleanMsg(it) || '가').then(() => { e.front.msg = null; e.fresh = true; }).catch(() => {});
   e.fresh = true; return e;
 }
 // 풍등 하나를 가운데로. 있던 풍등은 뒤쪽으로 물러남
 function admit(p, lane, e, instant) {
-  const old = lane.main; e.p = p; e.lane = lane; lane.list.push(e); lane.main = e; e.mainT = performance.now();
-  if (old && !old.done) toBack(p, lane, old);
-  if (!PREVIEW || lane === p.test) trim(lane);
+  e.p = p; e.lane = lane; lane.list.push(e); lane.main = e; e.mainT = performance.now(); e.seq = ++seqN;
+  if (!PREVIEW || lane === p.test) trim(lane); arrange(p, lane);
   if (instant) { layout(lane); for (const x of lane.list) if (!x.done) { [x.x, x.y, x.w] = x.t; x.vx = x.vy = x.vw = 0; } e.a = 0; }
   else { e.x = MAIN[0] + (p.idx ? 90 : -90); e.vy = -260; }
   syncScene();
 }
-function toBack(p, lane, e) {
-  const n = [0, 1].map(c => lane.list.filter(x => !x.done && x.col === c).length);
-  e.col = n[0] === n[1] ? (p.lastCol = p.lastCol ? 0 : 1) : n[0] < n[1] ? 0 : 1; e.backT = performance.now(); e.front.resize(320); e.fresh = true;
+let seqN = 0;
+// 새 풍등이 들어올 때 한 번, 떠 있는 풍등 모두의 크기와 자리를 다시 정함 (그 사이에는 자리가 바뀌지 않음)
+function arrange(p, lane) {
+  const live = lane.list.filter(e => !e.done).sort((a, b) => b.seq - a.seq), old = live.find(e => e.near);
+  if (old && (++old.nearN > NEAR_TURNS || live.length < NEAR_MIN)) old.near = false;
+  if (live.length >= NEAR_MIN && !live.some(e => e.near)) { const n = live[0]; n.near = true; n.nearN = 0; lane.nearR = lane.nearR === undefined ? !p.idx : !lane.nearR; }
+  let k = 0; for (const e of live) { e.sw = e.near ? NEAR_W : DEPTH[Math.min(k++, DEPTH.length - 1)]; e.pw = Math.pow(e.sw, .8); }
+  const P = live.map(e => e.s ? [e.s[0], e.s[1]] : null), gap = (a, i, b, j) => Math.hypot(a[0] - b[0], (a[1] - b[1]) * .84) - (live[i].sw + live[j].sw) * .53;
+  live.forEach((e, i) => { if (e.near) P[i] = [lane.nearR ? 846 : 234, 1402]; });
+  live.forEach((e, i) => { if (P[i]) return; let best = -1e9; // 가장 넓게 빈 자리(되도록 가운데 쪽)에서 시작
+    for (const h of HOMES) { const v = Math.min(400, ...P.map((q, j) => q ? gap(h, i, q, j) : 400)) - Math.hypot(h[0] - 540, h[1] - 760) * .15; if (v > best) { best = v; P[i] = [...h]; } } });
+  for (let it = 0; it < 30; it++) {
+    // 큰 풍등은 넓게, 작은 풍등은 좁게 벽을 나눠 갖고 저마다 제 몫의 한가운데로
+    const S = P.map(() => [0, 0, 0]);
+    for (let y = 30; y < 1530; y += 30) for (let x = 15; x < 1080; x += 30) { let m = 1e9, j = 0; for (let i = 0; i < P.length; i++) { const d = Math.hypot(P[i][0] - x, (P[i][1] - y) * .84) / live[i].pw; if (d < m) { m = d; j = i; } } S[j][0] += x; S[j][1] += y; S[j][2]++; }
+    P.forEach((q, i) => { if (live[i].near || !S[i][2]) return; q[0] += (S[i][0] / S[i][2] - q[0]) * .5; q[1] += (S[i][1] / S[i][2] - q[1]) * .5; });
+    for (let n = 0; n < 6; n++) for (let i = 0; i < P.length; i++) for (let j = 0; j < P.length; j++) { // 서로 얼굴을 가리지 않게 떼어 놓음
+      if (i === j || live[i].near) continue; const dx = P[i][0] - P[j][0], dy = (P[i][1] - P[j][1]) * .84, d = Math.hypot(dx, dy) || 1, o = 16 - gap(P[i], i, P[j], j);
+      if (o > 0) { P[i][0] += dx / d * o * .4; P[i][1] += dy / d * o * .4 / .84; } }
+    P.forEach((q, i) => { if (live[i].near) return; const w = live[i].sw; q[0] = gbClamp(q[0], w * .5 + 14, 1066 - w * .5); q[1] = gbClamp(q[1], w * .6 + 14, 1500 - w * .6); });
+  }
+  live.forEach((e, i) => { e.s = [P[i][0], P[i][1], e.sw]; });
 }
 const pinned = (e) => !e.test && pins.has(e.id);
 function trim(lane) { // 개수를 넘으면 오래된 것부터 날려 보냄 (고정된 풍등은 제외)
   const cap = lane === lane.list[0].p.test && multiMode === 'auto' ? GB_MAX : wallCap();
-  for (;;) { const on = lane.list.filter(e => !e.done); if (on.length <= cap) return; const v = on.filter(e => e !== lane.main && !pinned(e)).sort((a, b) => a.start - b.start)[0]; if (!v) return; v.finish(); }
+  for (;;) { const on = lane.list.filter(e => !e.done); if (on.length <= cap) return; const v = on.filter(e => e !== lane.main && !pinned(e)).sort((a, b) => a.start - b.start)[0]; if (!v) return; v.fade = true; v.finish(); }
 }
 function release(e) { // 하늘 위로 날아가며 송출 완료 → 중간지점에서 즉시 파기 (콘솔에서 내린 건 이미 처리됨)
   if (e.done) return; e.done = true; e.gone = performance.now(); if (e.lane && e.lane.main === e) e.lane.main = null;
@@ -358,17 +377,18 @@ function schedule() {
       continue;
     }
     if (!live.length) continue;
-    if (!m) { if (!p.emptyT) p.emptyT = now; if (now - p.emptyT > 1600) { p.emptyT = 0; const e = live.sort((a, b) => b.start - a.start)[0]; recall(e); } continue; } // 가운데 풍등을 내렸으면 뒤쪽 풍등이 앞으로
-    if (holdMode !== 'keep' || (qrHold && p.side === 'L')) if (now - m.mainT >= holdMs() + (qrHold && p.side === 'L' ? 0 : LINGER))
+    if (!m && live.length === 1) { if (!p.emptyT) p.emptyT = now; if (now - p.emptyT > 1600) { p.emptyT = 0; recall(live[0]); } continue; } // 하나만 남으면 다시 가운데로
+    if (holdMode !== 'keep' || (qrHold && p.side === 'L')) if (now - Math.max(...live.map(e => e.mainT)) >= holdMs() + (qrHold && p.side === 'L' ? 0 : LINGER))
       live.filter(e => !pinned(e)).sort((a, b) => b.w - a.w).forEach((e, i) => { if (!e.leaveAt) e.leaveAt = now + i * 450; });
   }
 }
-function recall(e) { e.lane.main = e; e.col = -1; e.mainT = performance.now(); e.front.resize(768); e.fresh = true; }
+function recall(e) { e.lane.main = e; e.near = false; e.mainT = performance.now(); e.front.resize(768); e.fresh = true; }
 setInterval(schedule, 250);
 
 function layout(lane) {
-  for (const c of [0, 1]) lane.list.filter(e => !e.done && e !== lane.main && e.col === c).sort((a, b) => b.backT - a.backT).forEach((e, i) => { const s = SLOTS[c], q = s[Math.min(i, 4)]; e.t = i > 4 ? [q[0] + 60 * (i - 4), q[1] + 40, q[2]] : q; });
-  if (lane.main) lane.main.t = MAIN;
+  const m = lane.main; // 머무는 시간이 지나면 다음 풍등이 없어도 스스로 물러나 제자리로 (혼자 떠 있거나 「계속」이면 가운데에 그대로)
+  if (m && holdMode !== 'keep' && performance.now() - m.mainT >= holdMs() && lane.list.some(e => !e.done && e !== m)) lane.main = null;
+  for (const e of lane.list) if (!e.done) e.t = e === lane.main ? MAIN : e.s;
 }
 // 배경에서 떠오르는 작은 풍등·불씨 (벽마다)
 const deco = panels.map(() => ({
@@ -401,20 +421,24 @@ function draw(ms) {
 }
 function spill(x, y, w, n) { for (let i = 0; i < n && trail.length < 700; i++) trail.push({ x: x + (Math.random() - .5) * w * .6, y: y + w * (.5 + Math.random() * .2), vx: (Math.random() - .5) * 70, vy: 30 + Math.random() * 90, ay: -60 - Math.random() * 90, r: 4 + Math.pow(Math.random(), 3) * 13, d: 1.6 + Math.random() * 2.6, l: 1, p: Math.random() * 6.28 }); }
 function drawLane(G, p, lane, t, dt) {
-  layout(lane); const now = performance.now();
+  layout(lane); const now = performance.now(); lane.here = (lane.here || 0) + ((lane.main ? 1 : 0) - (lane.here || 0)) * Math.min(1, dt * 1.6);
   for (const e of [...lane.list]) {
     if (e.leaveAt && now >= e.leaveAt && !e.done) e.finish();
-    if (e.done) { const T = (now - e.gone) / 1000; e.vy += (-520 - e.vy) * dt * .9; e.y += e.vy * dt; e.x += (e.vx *= 1 - dt) * dt; e.w = Math.max(120, e.w - e.w * .22 * dt); if (e.y < -e.w * .8 || T > 9) { dispose(e); continue; } }
+    if (e.done && e.fade) { e.a -= dt / 2.2; e.w *= 1 - .09 * dt; e.y -= 22 * dt; if (e.a <= 0) { dispose(e); continue; } } // 가장 먼 풍등은 멀리서 스르르 사라짐
+    else if (e.done) { const T = (now - e.gone) / 1000; e.vy += (-520 - e.vy) * dt * .9; e.y += e.vy * dt; e.x += (e.vx *= 1 - dt) * dt; e.w = Math.max(120, e.w - e.w * .22 * dt); if (e.y < -e.w * .8 || T > 9) { dispose(e); continue; } }
     else { const on = e === lane.main, om = on ? 1.9 : 1.25; // 임계 감쇠 스프링: 부드럽게 출발해 흔들림 없이 멈춤
       ['x', 'y', 'w'].forEach((q, i) => { const v = 'v' + q; e[v] += (om * om * (e.t[i] - e[q]) - 2 * om * e[v]) * dt; e[q] += e[v] * dt; }); }
-    e.a = Math.min(1, e.a + dt * 1.2); e.dim += ((e === lane.main ? 1 : .86) - e.dim) * dt;
+    if (!e.done) e.a = Math.min(1, e.a + dt * 1.2); e.dim += ((e === lane.main ? 1 : .6 + .36 * gbSmooth(120, 330, e.w)) - e.dim) * dt; // 멀수록 조금 어둡게
     if (e === lane.main && e.vy < -40 && !e.done && Math.random() < dt * 60) spill(p.ox + e.x, e.y, e.w, 1 + Math.round(-e.vy / 300));
   }
-  // 뒤쪽(작은 것)부터 그리고 가운데 풍등을 맨 앞에
+  // 먼 것(작은 것)부터 그리고 가운데 풍등을 맨 앞에
   for (const e of [...lane.list].sort((a, b) => (a === lane.main) - (b === lane.main) || a.w - b.w)) {
-    const big = e.w > 330; if (big && e.front.c.width < 768) { e.front.resize(768); e.fresh = true; }
+    const big = e.w > 330; if (big && e.front.c.width < 768) { e.front.resize(768); e.fresh = true; } else if (e.w < 290 && e.front.c.width > 320 && e !== lane.main) { e.front.resize(320); e.fresh = true; }
     if (e.fresh || (!e.isPhoto && (big || (frameN + e.n) % 3 === 0))) { e.front.paint(e.src, !e.it.rear && !e.test); e.fresh = false; }
-    const s = e.w / 612; G.lantern({ x: p.ox + e.x + Math.sin(t * .5 + e.ph) * (5 + 5 * s), y: e.y + Math.sin(t * .8 + e.ph * 2) * (6 + 5 * s), w: e.w, rot: Math.sin(t * .62 + e.ph) * .022 + gbClamp(e.vx / 9000, -.05, .05), lit: 1, flick: gbFlick(t, e.ph) * e.dim, alpha: e.a, front: e.front, glow: .8 + .2 * s });
+    // 제자리에서 둥실둥실: 가까울수록 크게, 저마다 다른 박자로. 가운데 풍등이 떠 있는 동안에는 주변 풍등이 살짝 비켜섬
+    const s = e.w / 612, f = Math.pow(e.w / 240, .8) * (e === lane.main ? .5 : 1), k = e.ph, bx = 7 * f * Math.sin(t * (.63 + k * .05) + k * 2.1), by = f * (13 * Math.sin(t * (1.15 + k * .07) + k * 1.7) + 4 * Math.sin(t * (2 + k * .05) + k));
+    let px = 0, py = 0; if (e !== lane.main && !e.done && lane.here > .01) { const dx = (e.x - 540) / 360, dy = (e.y - 790) / 520, d = Math.hypot(dx, dy) || 1, q = lane.here * Math.max(0, 1.25 - d) * gbSmooth(.12, .6, d) * gbSmooth(0, 2.5, (now - e.start) / 1000); px = dx * 85 * q; py = dy * 330 * q; }
+    G.lantern({ x: p.ox + e.x + bx + px, y: e.y + by + py, w: e.w, rot: Math.sin(t * .62 + e.ph) * .022 + gbClamp(e.vx / 9000, -.05, .05), lit: 1, flick: gbFlick(t, e.ph) * e.dim, alpha: Math.max(0, e.a), front: e.front, glow: .8 + .2 * s });
   }
 }
 
@@ -575,7 +599,7 @@ async function previewPoll() {
       for (let i = 0; i < 100 && p.loading; i++) await new Promise(r => setTimeout(r, 50));
       spawn(p, it, pvFirst);
     }
-    for (const p of panels) { const live = p.real.list.filter(e => !e.done); if (live.length && !p.real.main && !p.loading) recall(live.sort((a, b) => b.start - a.start)[0]); }
+    for (const p of panels) { const live = p.real.list.filter(e => !e.done); if (live.length === 1 && !p.real.main && !p.loading) recall(live[0]); }
     pvFirst = false; lastErr = '';
   } catch (e) { lastErr = e.message; }
   pvBusy = false;

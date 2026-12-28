@@ -18,7 +18,7 @@ const USE_SB = !API && !QS.has('local') && typeof SB_URL !== 'undefined' && SB_U
 const Relay = API ? gasRelay(API) : USE_SB ? supabaseRelay(SB_URL, SB_KEY, STAFF_KEY) : (LOCAL_OK ? localRelay() : null);
 const RELAY_KEY = API || (USE_SB ? SB_URL : 'local'); // 접수 기록이 어느 중간지점 것인지 구분
 
-const GB_MAX = 10; // 벽 한 면에 함께 띄우는 풍등 최대 개수 (가운데 큰 풍등 1 + 뒤쪽 작은 풍등 9)
+const GB_MAX = 10; // 벽 한 면에 함께 띄우는 풍등 최대 개수 (가운데 큰 풍등 1 + 자리 잡은 풍등 9)
 // ===== 좌·우 외벽 배정: 승인되는 순간 정해서 관객 폰에 「왼쪽/오른쪽 외벽」을 미리 안내 =====
 // 기다리는 풍등이 적은 벽으로, 같으면 직전과 반대 벽으로 번갈아. QR 안내가 나오는 왼쪽 벽은 되도록 비워 둠
 // items: 지금 승인 대기(approved)·송출 중(playing)인 목록 {side, status, updatedAt}
