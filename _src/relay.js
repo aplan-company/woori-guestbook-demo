@@ -23,7 +23,7 @@ const GB_MAX = 10; // 벽 한 면에 함께 띄우는 풍등 최대 개수 (가�
 // 기다리는 풍등이 적은 벽으로, 같으면 직전과 반대 벽으로 번갈아. QR 안내가 나오는 왼쪽 벽은 되도록 비워 둠
 // items: 지금 승인 대기(approved)·송출 중(playing)인 목록 {side, status, updatedAt}
 function gbNextSide(items, cfg) {
-  const qr = gbQr(cfg); if (qr === 'on') return 'R'; // QR 안내를 켜 둔 동안에는 오른쪽 벽에만
+  const qr = gbQr(cfg), only = gbLampWall(cfg); if (only) return only; // 한쪽 벽에만 띄우기로 고른 동안에는 그 벽에만
   const wait = { L: 0, R: 0 }, on = { L: 0, R: 0 }; let last = null;
   for (const x of items) if (x.side === 'L' || x.side === 'R') {
     (x.status === 'approved' ? wait : on)[x.side]++;
@@ -33,8 +33,12 @@ function gbNextSide(items, cfg) {
   if (wait.L !== wait.R) return wait.L < wait.R ? 'L' : 'R';
   return last && last.side === 'L' ? 'R' : 'L';
 }
-// 왼쪽 외벽 QR 안내: auto(왼쪽 벽이 비면 표시) · on(계속 표시, 풍등은 오른쪽 벽에만) · off. 접수를 닫으면 어디에도 표시하지 않음
-function gbQr(cfg) { const c = cfg || {}; return c.intake === 'closed' ? 'off' : ['on', 'off'].includes(c.wall_qr) ? c.wall_qr : 'auto'; }
+// 벽마다 나올 화면 (검수 콘솔 「벽마다 나올 화면」, 설정 키 wall_qr):
+// on(왼쪽 QR · 오른쪽 풍등) · right(왼쪽 풍등 · 오른쪽 QR) · off(양쪽 풍등) · auto(왼쪽 벽이 비면 QR, 풍등이 밀리면 양쪽)
+function gbWallQr(cfg) { const v = cfg && cfg.wall_qr; return ['on', 'right', 'off'].includes(v) ? v : 'auto'; }
+function gbLampWall(cfg) { return { on: 'R', right: 'L' }[gbWallQr(cfg)] || ''; } // 풍등을 한쪽 벽에만 띄울 때 그 벽. 접수를 닫아도 유지
+function gbQr(cfg) { return cfg && cfg.intake === 'closed' ? 'off' : gbWallQr(cfg); } // 접수를 닫으면 QR은 어디에도 표시하지 않음
+function gbQrWall(cfg) { return { on: 'L', auto: 'L', right: 'R' }[gbQr(cfg)] || ''; } // QR 안내가 나오는 벽
 
 function supabaseRelay(url, key, staffKey) {
   const sb = window.supabase.createClient(url, key, { auth: { persistSession: false } });
@@ -220,7 +224,8 @@ function gbAutoUpdate(ms = 60000) {
   if (location.protocol === 'file:' || GB_BUILD.startsWith('__')) return;
   setInterval(async () => {
     try {
-      const r = await fetch(location.pathname, { cache: 'reload' }); if (!r.ok) return;
+      const r = await fetch(location.href, { cache: 'reload' }); // 주소 뒤 ?facade 등까지 같아야 새로고침했을 때 새 파일이 나옴(다르면 새로고침이 되풀이됨)
+      if (!r.ok) return;
       const m = (await r.text()).match(/const GB_BUILD = '(\d{4}-\d{4})'/);
       if (m && m[1] !== GB_BUILD) location.reload();
     } catch (e) {}
