@@ -102,8 +102,11 @@
     <span class="mode" id="evHint"></span>
   </div>
   <div class="hrow">
+    <div class="seg main" id="qrSeg" title="왼쪽 벽과 오른쪽 벽에 무엇이 나올지 골라요. 자동은 왼쪽 벽이 비어 있을 때 QR 안내가 나오고, 풍등이 밀리면 양쪽 벽에 띄워요"><span>벽마다 나올 화면</span><button data-v="on">왼쪽 QR · 오른쪽 풍등</button><button data-v="right">왼쪽 풍등 · 오른쪽 QR</button><button data-v="off">양쪽 풍등</button><button data-v="auto">자동</button></div>
+    <span class="mode" id="qrHint"></span>
+  </div>
+  <div class="hrow">
     <div class="seg" id="multiSeg" title="벽 한 면에 함께 떠 있는 풍등 수예요 (가운데 큰 풍등 1개 포함, 최대 10개). 넘으면 오래된 풍등부터 사라져요. 자동은 대기 인원에 따라 1~10개로 조절해요"><span>벽마다 함께 띄우기</span><button data-step="-1" aria-label="하나 줄이기">−</button><b id="multiN" class="mn">10</b><button data-step="1" aria-label="하나 늘리기">＋</button><button data-v="auto">자동</button></div>
-    <div class="seg" id="qrSeg" title="자동: 왼쪽 벽에 떠 있는 풍등이 없을 때 QR 안내가 나와요. 켜기: 왼쪽 벽은 QR 안내만, 풍등은 오른쪽 벽에만 나와요. 끄기: QR 안내를 띄우지 않아요"><span>왼쪽 벽 QR 안내</span><button data-v="auto">자동</button><button data-v="on">켜기</button><button data-v="off">끄기</button></div>
     <button class="mswitch" id="testBtn" title="실제 참여자 없이 외벽 연출을 확인해요. 켜면 TEST 풍등이 차례로 떠오르고, 끄면 바로 사라져요 (서버 기록·파기와 무관)"><span>테스트 풍등</span><span class="tg"></span></button>
     <button class="mswitch" id="pvswitch" title="외벽 송출 화면이 지금 어떻게 보이는지 작은 창으로 확인해요. 보기 전용이라 송출에는 영향이 없어요"><span>외벽 미리보기</span><span class="tg"></span></button>
     <button class="mswitch rbtn" id="wreload" title="외벽 송출 화면(송출 PC)을 원격으로 새로고침합니다. 실수 방지를 위해 두 번 눌러야 실행돼요"><span>송출 화면 새로고침</span><span class="ic">⟳</span></button>
@@ -312,13 +315,18 @@ document.querySelectorAll('#multiSeg > button[data-step]').forEach(b => b.onclic
   setMulti(String(Math.max(1, Math.min(GB_MAX, cur + +b.dataset.step))));
 });
 document.querySelector('#multiSeg > button[data-v="auto"]').onclick = () => setMulti('auto');
-// ---- 왼쪽 벽 QR 안내 (자동·켜기·끄기)
-let qrV = 'auto';
-function renderQr(cfg) { qrV = ['on', 'off'].includes(cfg && cfg.wall_qr) ? cfg.wall_qr : 'auto'; document.querySelectorAll('#qrSeg button').forEach(b => b.classList.toggle('on', b.dataset.v === qrV)); }
+// ---- 벽마다 나올 화면: 왼쪽 QR·오른쪽 풍등 / 왼쪽 풍등·오른쪽 QR / 양쪽 풍등 / 자동
+let qrV = '';
+function renderQr(c) {
+  qrV = gbWallQr(c); document.querySelectorAll('#qrSeg button').forEach(b => b.classList.toggle('on', b.dataset.v === qrV));
+  document.getElementById('qrHint').textContent = c && c.intake === 'closed' && qrV !== 'off' ? '접수를 닫아서 QR 대신 제목과 시계가 나와요' : qrV === 'auto' ? '왼쪽 벽이 비면 QR, 풍등이 밀리면 양쪽 벽에 띄워요' : '';
+}
 document.querySelectorAll('#qrSeg button').forEach(b => b.onclick = async () => {
   const v = b.dataset.v; if (v === qrV) return;
-  try { await Relay.setConfig('wall_qr', v); cfg.wall_qr = v; renderQr({ wall_qr: v });
-    toast(v === 'on' ? '왼쪽 벽에 QR 안내를 계속 띄워요. 풍등은 오른쪽 벽에만 나와요' : v === 'off' ? '왼쪽 벽 QR 안내를 껐어요' : '왼쪽 벽이 비어 있을 때 QR 안내가 나와요'); }
+  try { await Relay.setConfig('wall_qr', v); cfg.wall_qr = v; renderQr(cfg);
+    const lamp = gbLampWall(cfg), rest = lamp ? [...airCards.values()].filter(a => a.it.side && a.it.side !== lamp) : [], other = lamp === 'L' ? '오른쪽' : '왼쪽';
+    toast(rest.some(a => pinIds.includes(a.it.id)) ? `${other} 벽에 고정된 풍등이 있어요. 고정을 풀거나 내리면 화면이 바뀌어요` : rest.length ? `${other} 벽은 떠 있는 풍등이 머무는 시간을 채우고 내려가면 바뀌어요`
+      : lamp ? `이제 풍등은 ${lamp === 'L' ? '왼쪽' : '오른쪽'} 벽에만 나와요` : v === 'off' ? '이제 풍등이 양쪽 벽에 나와요' : '왼쪽 벽이 비어 있을 때 QR 안내가 나와요'); }
   catch (e) { toast('전환 실패: ' + e.message); }
 });
 // ---- 접수 열기·닫기: 닫으면 폰에 마감 안내가 나오고, 이미 접수된 풍등은 그대로 검수·송출
@@ -330,7 +338,7 @@ function renderIntake(cfg) {
 document.getElementById('iswitch').onclick = async () => {
   if (intakeOpen && !twice('intake', '한 번 더 누르면 접수를 닫아요. 폰에 마감 안내가 나와요')) return;
   const v = intakeOpen ? 'closed' : 'open';
-  try { await Relay.setConfig('intake', v); cfg.intake = v; renderIntake({ intake: v }); toast(v === 'closed' ? '접수를 닫았어요. 이미 받은 풍등은 계속 검수하고 띄울 수 있어요' : '접수를 다시 열었어요'); }
+  try { await Relay.setConfig('intake', v); cfg.intake = v; renderIntake({ intake: v }); renderQr(cfg); toast(v === 'closed' ? '접수를 닫았어요. 이미 받은 풍등은 계속 검수하고 띄울 수 있어요' : '접수를 다시 열었어요'); }
   catch (e) { toast('전환 실패: ' + e.message); }
 };
 // ---- 테스트 풍등 (켜기/끄기): 외벽·미리보기에 샘플만 띄움 — 실제 메시지·DB 기록과 섞이지 않음

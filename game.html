@@ -119,7 +119,7 @@ const GB_MAX = 10; // 벽 한 면에 함께 띄우는 풍등 최대 개수 (가�
 // 기다리는 풍등이 적은 벽으로, 같으면 직전과 반대 벽으로 번갈아. QR 안내가 나오는 왼쪽 벽은 되도록 비워 둠
 // items: 지금 승인 대기(approved)·송출 중(playing)인 목록 {side, status, updatedAt}
 function gbNextSide(items, cfg) {
-  const qr = gbQr(cfg); if (qr === 'on') return 'R'; // QR 안내를 켜 둔 동안에는 오른쪽 벽에만
+  const qr = gbQr(cfg), only = gbLampWall(cfg); if (only) return only; // 한쪽 벽에만 띄우기로 고른 동안에는 그 벽에만
   const wait = { L: 0, R: 0 }, on = { L: 0, R: 0 }; let last = null;
   for (const x of items) if (x.side === 'L' || x.side === 'R') {
     (x.status === 'approved' ? wait : on)[x.side]++;
@@ -129,8 +129,12 @@ function gbNextSide(items, cfg) {
   if (wait.L !== wait.R) return wait.L < wait.R ? 'L' : 'R';
   return last && last.side === 'L' ? 'R' : 'L';
 }
-// 왼쪽 외벽 QR 안내: auto(왼쪽 벽이 비면 표시) · on(계속 표시, 풍등은 오른쪽 벽에만) · off. 접수를 닫으면 어디에도 표시하지 않음
-function gbQr(cfg) { const c = cfg || {}; return c.intake === 'closed' ? 'off' : ['on', 'off'].includes(c.wall_qr) ? c.wall_qr : 'auto'; }
+// 벽마다 나올 화면 (검수 콘솔 「벽마다 나올 화면」, 설정 키 wall_qr):
+// on(왼쪽 QR · 오른쪽 풍등) · right(왼쪽 풍등 · 오른쪽 QR) · off(양쪽 풍등) · auto(왼쪽 벽이 비면 QR, 풍등이 밀리면 양쪽)
+function gbWallQr(cfg) { const v = cfg && cfg.wall_qr; return ['on', 'right', 'off'].includes(v) ? v : 'auto'; }
+function gbLampWall(cfg) { return { on: 'R', right: 'L' }[gbWallQr(cfg)] || ''; } // 풍등을 한쪽 벽에만 띄울 때 그 벽. 접수를 닫아도 유지
+function gbQr(cfg) { return cfg && cfg.intake === 'closed' ? 'off' : gbWallQr(cfg); } // 접수를 닫으면 QR은 어디에도 표시하지 않음
+function gbQrWall(cfg) { return { on: 'L', auto: 'L', right: 'R' }[gbQr(cfg)] || ''; } // QR 안내가 나오는 벽
 
 function supabaseRelay(url, key, staffKey) {
   const sb = window.supabase.createClient(url, key, { auth: { persistSession: false } });
@@ -309,7 +313,7 @@ function localRelay() {
   };
 }
 
-const GB_BUILD = '1228-2002'; // 빌드 버전 (build_repo.py가 '월일-시분'으로 채움) — 콘솔이 외벽 화면 버전과 비교
+const GB_BUILD = '1228-2308'; // 빌드 버전 (build_repo.py가 '월일-시분'으로 채움) — 콘솔이 외벽 화면 버전과 비교
 // 새 버전 자동 반영: 1분마다 이 페이지의 최신 파일을 캐시 없이 받아 버전이 바뀌었으면 새로고침 (외벽·콘솔 전용)
 // 외벽은 새로고침해도 떠 있던 메시지를 그대로 이어서 띄우므로 안전. 받아 둔 최신 파일이 브라우저 캐시를 갱신해서 새로고침하면 바로 새 버전
 function gbAutoUpdate(ms = 60000) {
@@ -651,13 +655,13 @@ if (FACADE) {
   stage.append(...el.children);
 }
 // ===== 대기 화면 =====
-// 왼쪽 벽: QR 참여 안내 (검수 콘솔 「왼쪽 QR 안내」 자동·켜기·끄기). 그 밖에는 제목과 시계가 번갈아 나옴
+// QR 참여 안내가 나오는 벽은 검수 콘솔 「벽마다 나올 화면」에서 정함. 그 밖에는 제목과 시계가 번갈아 나옴
 const SCENE_MS = 12000;
 function syncScene() {
   const turn = Math.floor(Date.now() / SCENE_MS);
   for (const p of panels) {
     const lane = testOn ? p.test : p.real, busy = lane.list.some(e => !e.done);
-    const s = busy ? '' : p.side === 'L' && gbQr(cfg) !== 'off' ? 'qr' : (turn + p.idx) % 2 ? 'clock' : 'title';
+    const s = busy ? '' : p.side === gbQrWall(cfg) ? 'qr' : (turn + p.idx) % 2 ? 'clock' : 'title';
     if (p.scene === s) continue; p.scene = s;
     p.el.querySelectorAll('.scene').forEach(x => x.classList.toggle('on', x.dataset.s === s));
     p.el.classList.toggle('qrOn', s === 'qr'); p.bg.classList.toggle('busy', busy);
@@ -701,6 +705,7 @@ const autoOk = new Set();
 
 let lastItems = new Map(); // 가장 최근에 받은 목록 (콘솔에서 벽이 바뀌면 대기열에도 반영)
 function reroute(it, side) { it.side = side; it.updatedAt = Date.now(); Relay.setStatus(it.id, 'approved', side).catch(() => {}); }
+const noLamp = (side) => { const w = gbLampWall(cfg); return !!w && side !== w; }; // 풍등을 띄우지 않는 벽인지
 let polling = false, pollAgain = false, lastPoll = 0, pollT = 0;
 const RESUME_MAX = 12 * 3600 * 1000; // 송출 화면이 다시 켜질 때 이어서 띄울 '송출 중' 기록의 최대 나이 (그보다 오래된 건 지난 행사 기록)
 async function poll() {
@@ -710,7 +715,7 @@ async function poll() {
   // 실시간 알림이 연달아 와도 목록 전체를 다시 받는 건 1.5초에 한 번까지 (대기 목록이 길 때 데이터 사용량 절약)
   const wait = lastPoll + POLL_MS - Date.now();
   if (wait > 0) { if (!pollT) pollT = setTimeout(() => { pollT = 0; poll(); }, wait); return; }
-  polling = true; lastPoll = Date.now();
+  polling = true; lastPoll = Date.now(); const even = evenOut;
   try {
     const items = await Relay.list('pending,approved,playing');
     const active = new Set(items.map(x => x.id));
@@ -725,8 +730,8 @@ async function poll() {
       } }
     for (const it of items) {
       if (it.status === 'pending' && reviewOff && !autoOk.has(it.id)) { autoOk.add(it.id); it.side = gbNextSide(items.filter(x => x !== it), cfg); it.status = 'approved'; it.updatedAt = Date.now(); Relay.setStatus(it.id, 'approved', it.side).catch(() => autoOk.delete(it.id)); }
-      // 벽이 정해지지 않은 풍등(예전 콘솔에서 승인 등)이나, QR 안내를 켜 둔 왼쪽 벽 차례인 풍등은 여기서 벽을 정해 관객 폰에도 알림
-      if (it.status === 'approved' && !onAir.has(it.id) && (!SIDES.includes(it.side) || (gbQr(cfg) === 'on' && it.side === 'L'))) reroute(it, gbNextSide(items.filter(x => x !== it), cfg));
+      // 벽이 정해지지 않은 풍등(예전 콘솔에서 승인 등)이나, 풍등을 띄우지 않기로 한 벽 차례인 풍등은 여기서 벽을 정해 관객 폰에도 알림
+      if (it.status === 'approved' && !onAir.has(it.id) && (!SIDES.includes(it.side) || noLamp(it.side))) reroute(it, gbNextSide(items.filter(x => x !== it), cfg));
       if (it.status === 'approved' && !seen.has(it.id)) { seen.add(it.id); queue.push(it); }
     }
     // 살아 있는 목록은 위에서 이 화면이 직접 승인한 것(검수 OFF)까지 넣은 뒤에 만듦
@@ -743,6 +748,8 @@ async function poll() {
   polling = false;
   preload();
   for (const q of queue) { const it = lastItems.get(q.id); if (it) q.side = it.side; }
+  if (even && even === evenOut && !lastErr) { evenOut = ''; // 몰려 있던 대기 풍등을 번갈아 나눠 바로 양쪽에서 떠오르게 함
+    queue.filter(q => q.side === even && !q.resume).forEach((q, i) => { if (i % 2) reroute(q, even === 'L' ? 'R' : 'L'); }); }
   schedule();
   if (pollAgain) { pollAgain = false; poll(); }
 }
@@ -860,23 +867,23 @@ function spawn(p, it, instant) {
 }
 function schedule() {
   if (paused || PREVIEW || hid || !glStage.ok) return; // 테스트 풍등·행사 영상 표시 중에는 실제 풍등이 대기열에서 기다림
-  const now = performance.now(), cap = wallCap(), qrHold = gbQr(cfg) === 'on';
+  const now = performance.now(), cap = wallCap();
   for (const p of panels) {
-    const lane = p.real, m = lane.main, live = lane.list.filter(e => !e.done);
+    const lane = p.real, m = lane.main, live = lane.list.filter(e => !e.done), off = noLamp(p.side);
     if (p.loading) continue;
-    const mine = queue.filter(q => q.side === p.side), back = mine.find(q => q.resume), next = back || (p.side === 'L' && qrHold ? null : mine[0]);
+    const mine = queue.filter(q => q.side === p.side), back = mine.find(q => q.resume), next = back || (off ? null : mine[0]);
     if (back) { if (ready.has(back.id)) { queue.splice(queue.indexOf(back), 1); spawn(p, back, true); } continue; } // 화면이 다시 켜졌을 때는 원래 모습으로 바로
     if (next) {
       p.emptyT = 0;
       if (live.length >= cap && live.every(pinned)) { // 고정된 풍등으로 벽이 가득 참 → 빈자리가 있는 반대쪽 벽으로
-        const o = panels.find(q => q !== p && !(q.side === 'L' && qrHold) && q.real.list.filter(e => !e.done && pinned(e)).length < cap); if (o) reroute(next, o.side); continue; }
+        const o = panels.find(q => q !== p && !noLamp(q.side) && q.real.list.filter(e => !e.done && pinned(e)).length < cap); if (o) reroute(next, o.side); continue; }
       if (ready.has(next.id) && (!m || now - m.mainT >= holdMs())) { queue.splice(queue.indexOf(next), 1); spawn(p, next, false); }
       else if (!ready.has(next.id)) preload();
       continue;
     }
     if (!live.length) continue;
-    if (!m && live.length === 1) { if (!p.emptyT) p.emptyT = now; if (now - p.emptyT > 1600) { p.emptyT = 0; recall(live[0]); } continue; } // 하나만 남으면 다시 가운데로
-    if (holdMode !== 'keep' || (qrHold && p.side === 'L')) if (now - Math.max(...live.map(e => e.mainT)) >= holdMs() + (qrHold && p.side === 'L' ? 0 : LINGER))
+    if (!m && live.length === 1 && !(off && !pinned(live[0]))) { if (!p.emptyT) p.emptyT = now; if (now - p.emptyT > 1600) { p.emptyT = 0; recall(live[0]); } continue; } // 하나만 남으면 다시 가운데로
+    if (holdMode !== 'keep' || off) if (now - Math.max(...live.map(e => e.mainT)) >= holdMs() + (off ? 0 : LINGER))
       live.filter(e => !pinned(e)).sort((a, b) => b.w - a.w).forEach((e, i) => { if (!e.leaveAt) e.leaveAt = now + i * 450; });
   }
 }
@@ -895,7 +902,7 @@ const deco = panels.map(() => ({
   ember: Array.from({ length: 80 }, () => ({ x: Math.random(), y: Math.random(), r: 3 + Math.pow(Math.random(), 4) * 15, p: Math.random() * 6.28, v: .012 + Math.random() * .035 })) }));
 const trail = []; // 떠오르는 풍등이 흘리는 불씨
 let lastT = performance.now(), frameN = 0;
-// 외벽 전체 화면의 가운데: 풍등이 아래에서 위로 띠와 반원을 지나 끊김 없이 올라가고, 왼쪽 QR에서 나온 금빛이 가운데를 지나 오른쪽 벽으로 흐름
+// 외벽 전체 화면의 가운데: 풍등이 아래에서 위로 띠와 반원을 지나 끊김 없이 올라가고, QR 안내 벽에서 나온 금빛이 가운데를 지나 반대쪽 벽으로 흐름
 const midL = Array.from({ length: 26 }, (_, i) => { const z = i * 7 % 26 / 26; return { x: MID[0] + 30 + (i + .2 + Math.random() * .6) / 26 * (MID[2] - 60), y: (i * .382 + Math.random() * .1) % 1, w: 62 + z * z * 118, v: 34 + z * 34, p: Math.random() * 6.28 }; }).sort((a, b) => a.w - b.w);
 const midE = Array.from({ length: 190 }, () => ({ x: Math.random(), y: Math.random(), r: 3 + Math.pow(Math.random(), 4) * 15, p: Math.random() * 6.28, v: .012 + Math.random() * .03 }));
 const FLOW = [[330, 1900], [560, 1760], [830, 1580], [1078, 1470], [1360, 1395], [1640, 1455], [1913, 1430], [2250, 1385], [2560, 1435], [2790, 1540], [3000, 1800], [3220, 2070]];
@@ -908,9 +915,11 @@ function drawMid(G, t, dt) {
   for (const c of midL) { c.y -= c.v * dt / MID[3]; if (c.y < -.08) c.y += 1.14; const x = c.x + Math.sin(t * .3 + c.p) * 34, y = c.y * MID[3]; G.glow(x, y + c.w * .1, c.w * 1.4, .5); G.small(x, y, c.w, .92, Math.sin(t * .5 + c.p) * .04, .86); }
   drawFlow(G, t, 0); G.noClip();
 }
+let flowR = false, flowA = 1; // QR 안내가 오른쪽 벽이면 금빛도 오른쪽에서 왼쪽으로 (흐려졌다가 방향을 바꿔 다시 나타남)
 function drawFlow(G, t, dt) { // 벽의 풍등보다 뒤에 그림
-  for (const d of flowD) { d.q += d.v * dt; if (d.q > 1) d.q -= 1; const [x, y] = flowAt(d.q), s = 24 + 105 * Math.sin(Math.PI * d.q), w = Math.pow(.5 + .5 * Math.cos(6.283 * (d.q * 1.5 - t * .1)), 6);
-    G.spark(x + d.o * s * .35 + 14 * Math.sin(t * .7 + d.p), y + d.o * s + 18 * Math.sin(d.q * 12 - t * .6 + d.p), d.r * (1.5 + w), (.3 + .7 * w) * (.6 + .4 * Math.sin(t * 2.3 + d.p)) * gbSmooth(0, .06, d.q) * (1 - gbSmooth(.9, 1, d.q))); }
+  const right = gbQrWall(cfg) === 'R'; flowA = gbClamp(flowA + (right === flowR ? dt : -dt) * .8); if (!flowA) flowR = right;
+  for (const d of flowD) { d.q += d.v * dt; if (d.q > 1) d.q -= 1; const [fx, y] = flowAt(d.q), x = flowR ? 3825 - fx : fx, s = 24 + 105 * Math.sin(Math.PI * d.q), w = Math.pow(.5 + .5 * Math.cos(6.283 * (d.q * 1.5 - t * .1)), 6);
+    G.spark(x + d.o * s * .35 + 14 * Math.sin(t * .7 + d.p), y + d.o * s + 18 * Math.sin(d.q * 12 - t * .6 + d.p), d.r * (1.5 + w), flowA * (.3 + .7 * w) * (.6 + .4 * Math.sin(t * 2.3 + d.p)) * gbSmooth(0, .06, d.q) * (1 - gbSmooth(.9, 1, d.q))); }
 }
 const sheen = [...stage.querySelectorAll('.fc b')];
 let fps = 0, fpsN = 0, fpsT = 0;
@@ -983,7 +992,8 @@ function testImg(k) {
 }
 function testTick() { // 테스트 중에는 4초마다 하나씩 띄워 개수·교대를 보여 줌
   if (!testOn || evOn || !glStage.ok) return; const now = performance.now();
-  for (const p of panels) { if (now - p.testT < (p.test.list.length ? 4200 : 0) || (p.idx && !p.testT && now - testT0 < 1500)) continue; p.testT = now; const k = p.testN++ % 10;
+  for (const p of panels) { if (noLamp(p.side)) { p.test.list.forEach(e => { if (!e.done) e.finish(); }); continue; }
+    if (now - p.testT < (p.test.list.length ? 4200 : 0) || (p.idx && !p.testT && now - testT0 < 1500)) continue; p.testT = now; const k = p.testN++ % 10;
     const e = makeLantern({ id: 'test', message: TEST_MSGS[k], test: true }, testImg(k), true); admit(p, p.test, e, false); }
 }
 setInterval(testTick, 300);
@@ -1148,8 +1158,13 @@ setInterval(() => {
     panels.map(p => `${p.side}: ${p.real.main ? '#' + p.real.main.id + ' +' + (p.real.list.length - 1) : p.real.list.length || '-'}`).join('  ') + (lastErr ? `\nerr: ${lastErr}` : '');
 }, 500);
 
+let lampWall = '', evenOut = ''; // evenOut: 한쪽 벽에만 띄우다가 양쪽으로 바꿨을 때, 대기 풍등이 몰려 있는 벽
+function lampChanged() {
+  const was = lampWall; lampWall = gbLampWall(cfg); if (was === lampWall || PREVIEW) return;
+  evenOut = lampWall ? '' : was; lastPoll = 0; poll();
+}
 function applyReview(c) {
-  cfg = Object.assign({ ...DEFAULT_CONFIG }, c); const was = reviewOff; reviewOff = cfg.review_mode === 'off'; if (reviewOff && !was) poll();
+  cfg = Object.assign({ ...DEFAULT_CONFIG }, c); lampChanged(); const was = reviewOff; reviewOff = cfg.review_mode === 'off'; if (reviewOff && !was) poll();
   holdMode = gbHold(cfg); pins = new Set(gbPins(cfg)); multiMode = String(cfg.wall_multi || GB_MAX); setTest(cfg.wall_test === 'on'); evApply();
   if (!PREVIEW) for (const p of panels) if (p.real.list.length) trim(p.real);
   syncScene(); schedule(); checkReload(cfg);
