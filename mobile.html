@@ -173,7 +173,7 @@
 <video id="review" playsinline muted autoplay loop></video><img id="reviewImg" alt="">
 <canvas id="gl" aria-hidden="true"></canvas>
 <div id="livePill"><span class="pill"><i class="dot"></i><span id="liveTxt">LIVE</span></span></div>
-<div class="ver">v1229-1452</div>
+<div class="ver">v1229-2143</div>
 
 <!-- 0. 타이틀 -->
 <section id="s-title" class="screen on">
@@ -302,7 +302,7 @@
   <div class="card" data-top><span class="pill">접수 마감</span><div class="state">오늘의 풍등 접수가<br><em>모두 끝났어요.</em></div>
     <p>보내주신 풍등들은 서예박물관 외벽에서 계속 떠올라요.<br>함께해 주셔서 고맙습니다. 새해 복 많이 받으세요.</p></div>
   <div style="flex:0 0 9vh"></div>
-  <button id="save2" class="link" style="display:none">찍은 셀피를 사진첩에 저장</button>
+  <button id="save2" class="link" style="display:none">내 풍등을 사진첩에 저장</button>
   <div class="foot"><img src="assets/ci_white.png" alt="우리금융그룹"></div>
 </section>
 
@@ -552,7 +552,7 @@ function localRelay() {
   };
 }
 
-const GB_BUILD = '1229-1452'; // 빌드 버전 (build_repo.py가 '월일-시분'으로 채움) — 콘솔이 외벽 화면 버전과 비교
+const GB_BUILD = '1229-2143'; // 빌드 버전 (build_repo.py가 '월일-시분'으로 채움) — 콘솔이 외벽 화면 버전과 비교
 // 새 버전 자동 반영: 1분마다 이 페이지의 최신 파일을 캐시 없이 받아 버전이 바뀌었으면 새로고침 (외벽·콘솔 전용)
 // 외벽은 새로고침해도 떠 있던 메시지를 그대로 이어서 띄우므로 안전. 받아 둔 최신 파일이 브라우저 캐시를 갱신해서 새로고침하면 바로 새 버전
 function gbAutoUpdate(ms = 60000) {
@@ -1107,7 +1107,7 @@ function enterReview(url, photo) {
   document.fonts && document.fonts.load('40px NanumPen', message || '가').then(() => { if (front) front.msg = null; }).catch(() => {});
   frontSrc = photo ? $('reviewImg') : $('review');
   let started = false;
-  const go = () => { if (started) return; started = true; my.morph = 0; my.morphT = now() + .1; fz.classList.remove('on'); void fz.offsetWidth; fz.classList.add('on'); show('s-review'); Object.assign(my, goal(), { lit: 0 }); from = { ...my }; };
+  const go = () => { if (started) return; started = true; my.morph = 0; my.morphT = now() + .1; fz.classList.remove('on'); void fz.offsetWidth; fz.classList.add('on'); show('s-review'); setTimeout(() => keepStill().catch(() => {}), 1500); Object.assign(my, goal(), { lit: 0 }); from = { ...my }; };
   if (photo) { $('reviewImg').onload = go; $('reviewImg').src = url; }
   else { const el = $('review'); el.onloadeddata = go; el.src = url; el.play().catch(() => {}); }
   setTimeout(go, 1500); // 안전장치: 불러왔다는 신호가 안 와도 넘어감
@@ -1229,12 +1229,20 @@ async function savePhone(blob, name) {
   return 'saved';
 }
 const BLOCKED = '이 앱 안에서는 저장할 수 없어요. 화면을 캡처해 간직해 주세요.';
-async function saveSelfie(btn) {
-  if (!recBlob || btn.disabled) return; const t0 = btn.dataset.t || (btn.dataset.t = btn.textContent); btn.disabled = true;
-  const r = await savePhone(recBlob, 'woori-newyear.' + mimeExt(recBlob.type)); btn.disabled = false;
-  btn.textContent = r === 'cancel' ? t0 : r === 'blocked' ? BLOCKED : r === 'shared' ? '완료했어요' : '저장했어요. 갤러리에서 확인해 주세요'; clearTimeout(btn.tm); btn.tm = setTimeout(() => { btn.textContent = t0; }, 3500);
+// 저장 버튼: 카메라로 찍은 원본이 아니라 풍등에 합성된 이미지를 저장. 미리보기에 들어올 때 미리 만들어 둠(아이폰 공유 창은 누른 직후에만 열림)
+async function saveLantern(btn) {
+  if (!recBlob || btn.disabled) return; const t0 = btn.dataset.t || (btn.dataset.t = btn.textContent); btn.disabled = true; clearTimeout(btn.tm);
+  const back = (t, ms = 3500) => { btn.disabled = false; btn.textContent = t; btn.tm = setTimeout(() => { btn.textContent = t0; }, ms); };
+  let b = still && still.of === recBlob && still.blob;
+  if (!b) {
+    btn.textContent = '풍등 이미지를 만드는 중…';
+    try { b = await keepStill(); } catch (e) { console.warn(e); return back('이미지를 만들지 못했어요. 화면을 캡처해 간직해 주세요.'); }
+    if (IOS || INAPP) return back('준비됐어요. 한 번 더 눌러 주세요', 6000);
+  }
+  const r = await savePhone(b, 'woori-lantern-2027.jpg');
+  back(r === 'cancel' ? t0 : r === 'blocked' ? BLOCKED : r === 'shared' ? '완료했어요' : '저장했어요. 갤러리에서 확인해 주세요');
 }
-$('save').onclick = () => saveSelfie($('save')); $('save2').onclick = () => saveSelfie($('save2'));
+$('save').onclick = () => saveLantern($('save')); $('save2').onclick = () => saveLantern($('save2'));
 if (IOS) $('save').textContent = '사진첩에 저장 (공유 창에서 저장 선택)';
 const keep = { asked: false, busy: false, done: false, blob: null, name: '' };
 const KW = 720, KH = 1280, KLEN = REC_SEC + .4;
@@ -1250,7 +1258,9 @@ $('b-keepYes').onclick = async () => {
   if (keep.blob) return keepSave(); // 이미 만들어졌으면 바로 저장(공유) — 탭 제스처 안에서 실행
   keep.busy = true; const btn = $('b-keepYes'); btn.disabled = true; btn.textContent = '만드는 중…'; $('keepBar').style.display = 'block';
   try { keep.blob = await keepMake(p => { $('keepBar').firstElementChild.style.width = Math.round(p * 100) + '%'; btn.textContent = `만드는 중… ${Math.round(p * 100)}%`; }); }
-  catch (e) { console.warn(e); keep.blob = recBlob; }
+  catch (e) { console.warn(e);
+    try { keep.blob = await keepStill(); } // 영상을 못 만들면 풍등에 합성된 사진으로 (찍은 원본은 저장하지 않음)
+    catch (e2) { keep.busy = false; btn.disabled = false; btn.textContent = '다시 해보기'; $('keepBar').style.display = 'none'; $('keepDesc').textContent = '풍등 영상을 만들지 못했어요. 화면을 캡처해 간직해 주세요.'; return; } }
   const ext = keep.blob.type.includes('jpeg') ? 'jpg' : keep.blob.type.includes('mp4') ? 'mp4' : 'webm';
   keep.name = `woori-lantern-2027.${ext}`; // 한글 이름은 일부 환경에서 확장자까지 사라져 갤러리에 안 보임
   keep.busy = false; btn.disabled = false; btn.textContent = '사진첩에 저장'; $('keepBar').firstElementChild.style.width = '100%';
@@ -1264,18 +1274,41 @@ async function keepSave() {
   keepFinish(r === 'saved');
 }
 function keepFinish(saved) { keep.done = true; $('b-keepYes').textContent = saved ? '저장했어요' : '완료했어요'; setTimeout(() => { keepClose(); doneButtons(); }, saved ? 2600 : 900); }
-let keepKit;
-function keepLoad() { // 기념 영상용 별도 무대
-  if (!keepKit) keepKit = (async () => {
+let keepKit = null, keepStage = null, still = null;
+function keepLoad() { // 저장용 별도 무대 (그래픽은 한 번만 불러오고, 찍은 것과 한마디는 다시 찍을 때마다 새로)
+  if (keepKit && keepKit.of === recBlob) return keepKit.p;
+  if (keepKit) keepKit.p.then(K => { if (K.src && K.src.pause) K.src.pause(); if (K.src) URL.revokeObjectURL(K.src.src); }).catch(() => {});
+  if (!keepStage) { keepStage = (async () => {
     const st = await new GbStage(document.createElement('canvas')).load(); if (!st.ok) throw new Error('그래픽을 쓸 수 없어요');
     const [bg, ci] = await Promise.all([gbImg('assets/lantern/sky.webp'), gbImg('assets/ci_white.png'), document.fonts ? document.fonts.load('700 40px Wooridaum', '2027 새해, 우리는 해').catch(() => {}) : 0]);
-    const fr = new GbFront(768, message); let src;
-    if (isPhoto()) src = await gbImg(URL.createObjectURL(recBlob));
-    else { src = document.createElement('video'); src.muted = src.playsInline = src.loop = true; src.setAttribute('playsinline', ''); src.src = URL.createObjectURL(recBlob);
+    return { st, bg, ci };
+  })(); keepStage.catch(() => { keepStage = null; }); }
+  const blob = recBlob, photo = isPhoto(), msg = message, kit = keepKit = { of: blob };
+  kit.p = (async () => {
+    const S = await keepStage; let src; if (document.fonts) await document.fonts.load('40px NanumPen', msg || '가').catch(() => {});
+    const fr = new GbFront(768, msg);
+    if (photo) src = await gbImg(URL.createObjectURL(blob));
+    else { src = document.createElement('video'); src.muted = src.playsInline = src.loop = true; src.setAttribute('playsinline', ''); src.src = URL.createObjectURL(blob);
       await new Promise(r => { src.onloadeddata = r; src.onerror = r; setTimeout(r, 3000); }); }
-    return { st, bg, ci, fr, src };
+    if (!src || !(src.naturalWidth || src.videoWidth)) throw new Error('찍은 것을 불러오지 못했어요');
+    return { ...S, fr, src };
   })();
-  return keepKit;
+  kit.p.catch(() => { if (keepKit === kit) keepKit = null; });
+  return kit.p;
+}
+function keepStill() { // 풍등에 합성된 사진 한 장
+  if (!recBlob) return Promise.reject(new Error('찍은 것이 없어요'));
+  if (still && still.of === recBlob) return still.p;
+  const s = still = { of: recBlob, blob: null };
+  s.p = (async () => {
+    const K = await keepLoad(), c = document.createElement('canvas'); c.width = KW; c.height = KH;
+    if (K.src.play) { await K.src.play().catch(() => {}); for (let i = 0; i < 30 && !(K.src.currentTime > .6); i++) await sleep(80); }
+    keepFrame(c.getContext('2d'), K, 1.2); if (K.src.pause) K.src.pause();
+    const b = await new Promise(r => c.toBlob(r, 'image/jpeg', .93)); if (!b) throw new Error('이미지를 만들지 못했어요');
+    return s.blob = b;
+  })();
+  s.p.catch(() => { if (still === s) still = null; });
+  return s.p;
 }
 function keepFrame(g, K, t) {
   const W = KW, H = KH, w = W * .74, y = H * .435 - t * 7 + Math.sin(t * 1.2) * 6;
