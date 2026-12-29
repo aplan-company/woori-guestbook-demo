@@ -77,6 +77,8 @@
   /* 외벽 전체 화면은 넓어서 겹쳐 섞는 층과 늘 도는 CSS 움직임을 없앰 (OBS가 밀리면 화면이 깜빡이거나 찢어짐). 색은 그대로 */
   .fcd.bg::before { animation:none; mix-blend-mode:normal; background-color:#1a110a; background-blend-mode:screen; }
   .fc u { position:absolute; top:127px; width:330px; height:4px; background:linear-gradient(90deg, transparent, #ffd98a); } .fc u::after { content:""; position:absolute; right:-14px; top:-7px; width:18px; height:18px; background:#ffe7b0; transform:rotate(45deg) skew(12deg,12deg); }
+  .fc .q { position:absolute; top:8px; width:261px; height:261px; box-sizing:border-box; padding:19.5px; border-radius:16px; background:#fff3dc; opacity:0; transition:opacity 1.2s; } .fc .q:first-child { left:116px; } .fc .q + .q { right:116px; } .fc.y.qrOn .q { opacity:1; }
+  .fc .q svg, .fc .q img { display:block; width:222px; height:222px; } .fc .q svg path { fill:#170d05; } /* 한 칸이 6픽셀로 딱 떨어지게 */
   .fc u:first-child { left:98px; } .fc u + u { right:98px; transform:scaleX(-1); }
   /* 외벽 전체 화면의 벽은 1080×1920보다 짧아서 글과 QR을 위로 올림 */
   .fcd .sc-qr { top:-185px; } .fcd .sc-title .pill { margin-top:340px; } .fcd .sc-clock .label { margin-top:350px; }
@@ -180,13 +182,13 @@ if (FACADE) {
   const el = document.createElement('div');
   el.innerHTML = `<div class="fc top"><div>SAC NEW YEAR’S EVE</div><div>CONCERT</div></div>
   <div class="fc" style="top:1302px;height:259px"><u></u><u></u><i style="--u:url(assets/facade/adieu.webp);width:725px;height:235px"></i><b style="--u:url(assets/facade/adieu.webp);width:725px;height:235px"></b></div>
-  <div class="fc y" style="top:1816px;height:277px"><i style="--u:url(assets/facade/y2026.webp);width:672px;height:245px"></i><b style="--u:url(assets/facade/y2026.webp);width:672px;height:245px"></b></div>
+  <div class="fc y" style="top:1816px;height:277px"><div class="q">${QR}</div><div class="q">${QR}</div><i style="--u:url(assets/facade/y2026.webp);width:672px;height:245px"></i><b style="--u:url(assets/facade/y2026.webp);width:672px;height:245px"></b></div>
   <svg class="fcMask" width="3840" height="2400" viewBox="0 0 3840 2400"><path fill="#000" fill-rule="evenodd" d="M-9-9H3849V2409H-9Z${HOLES.map(([x, y, w, h]) => `M${x} ${y}h${w}v${h}h${-w}Z`).join('')}M1258 774A656.5 698 0 0 1 2571 774H2332A417.5 478 0 0 0 1497 774Z"/></svg>`;
   stage.append(...el.children);
 }
 // ===== 대기 화면 =====
 // QR 참여 안내가 나오는 벽은 검수 콘솔 「벽마다 나올 화면」에서 정함. 그 밖에는 제목과 시계가 번갈아 나옴
-const SCENE_MS = 12000;
+const SCENE_MS = 12000, bandQr = stage.querySelector('.fc.y');
 function syncScene() {
   const turn = Math.floor(Date.now() / SCENE_MS);
   for (const p of panels) {
@@ -196,6 +198,8 @@ function syncScene() {
     p.el.querySelectorAll('.scene').forEach(x => x.classList.toggle('on', x.dataset.s === s));
     p.el.classList.toggle('qrOn', s === 'qr'); p.bg.classList.toggle('busy', busy);
   }
+  // 외벽 전체 화면: 양쪽 벽 모두 풍등이 나오는 동안에는 가운데 맨 아래 띠의 양 끝에 QR (자동일 때는 왼쪽 벽 QR이 내려간 동안)
+  if (bandQr) bandQr.classList.toggle('qrOn', cfg.intake !== 'closed' && !gbLampWall(cfg) && !panels.some(p => p.scene === 'qr'));
 }
 // 시계 · 남은 시간 (기본: 2027-01-01 00:00 KST, 테스트는 ?target=2026-11-18T16:00:00+09:00)
 const TARGET = new Date(QS.get('target') || '2027-01-01T00:00:00+09:00').getTime();
@@ -362,6 +366,20 @@ function arrange(p, lane) {
   }
   live.forEach((e, i) => { e.s = [P[i][0], P[i][1], e.sw]; });
 }
+// 한쪽 벽에만 있던 풍등을 양쪽으로 나눔: 가운데 큰 풍등은 그대로 두고, 나머지 중 절반이 차례로 사라졌다가 반대쪽 벽 아래에서 떠오름
+function splitWalls(key) {
+  const live = p => p[key].list.filter(e => !e.done && !e.leaveAt && !e.hop), [a, b] = [...panels].sort((x, y) => live(y).length - live(x).length);
+  const c = live(a).filter(e => e !== a[key].main).sort((x, y) => y.seq - x.seq), n = Math.floor((live(a).length - live(b).length) / 2);
+  [...c.filter((e, i) => i % 2 === 0), ...c.filter((e, i) => i % 2)].slice(0, n).forEach((e, i) => hop(e, b, i * 260));
+}
+function hop(e, to, wait) { e.hop = { to, at: performance.now() + wait }; if (!e.test) Relay.setStatus(e.id, 'playing', to.side).catch(() => {}); }
+function land(e) {
+  const from = e.p, old = e.lane, p = e.hop.to, lane = e.test ? p.test : p.real; e.hop = null;
+  old.list.splice(old.list.indexOf(e), 1); if (old.main === e) old.main = null;
+  e.p = p; e.lane = lane; e.near = false; e.s = null; lane.list.push(e); if (!lane.main) { lane.main = e; e.mainT = performance.now(); }
+  if (old.list.some(x => !x.done)) arrange(from, old); arrange(p, lane);
+  e.x = e === lane.main ? MAIN[0] : e.s[0]; e.y = 2420; e.vx = e.vw = 0; e.vy = -260; e.a = 1; syncScene();
+}
 const pinned = (e) => !e.test && pins.has(e.id);
 function trim(lane) { // 개수를 넘으면 오래된 것부터 날려 보냄 (고정된 풍등은 제외)
   const cap = lane === lane.list[0].p.test && multiMode === 'auto' ? GB_MAX : wallCap();
@@ -493,9 +511,10 @@ function drawLane(G, p, lane, t, dt) {
     if (e.leaveAt && now >= e.leaveAt && !e.done) e.finish();
     if (e.done && e.fade) { e.a -= dt / 2.2; e.w *= 1 - .09 * dt; e.y -= 22 * dt; if (e.a <= 0) { dispose(e); continue; } } // 가장 먼 풍등은 멀리서 스르르 사라짐
     else if (e.done) { const T = (now - e.gone) / 1000; e.vy += (-520 - e.vy) * dt * .9; e.y += e.vy * dt; e.x += (e.vx *= 1 - dt) * dt; e.w = Math.max(120, e.w - e.w * .22 * dt); if (e.y < -e.w * .8 || T > 9) { dispose(e); continue; } }
+    else if (e.hop && now >= e.hop.at) { e.a -= dt / .8; e.y -= 60 * dt; if (e.a <= 0) { land(e); continue; } }
     else { const on = e === lane.main, om = on ? 1.9 : 1.25; // 임계 감쇠 스프링: 부드럽게 출발해 흔들림 없이 멈춤
       ['x', 'y', 'w'].forEach((q, i) => { const v = 'v' + q; e[v] += (om * om * (e.t[i] - e[q]) - 2 * om * e[v]) * dt; e[q] += e[v] * dt; }); }
-    if (!e.done) e.a = Math.min(1, e.a + dt * 1.2); e.dim += ((e === lane.main ? 1 : .6 + .36 * gbSmooth(120, 330, e.w)) - e.dim) * dt; // 멀수록 조금 어둡게
+    if (!e.done && !(e.hop && now >= e.hop.at)) e.a = Math.min(1, e.a + dt * 1.2); e.dim += ((e === lane.main ? 1 : .6 + .36 * gbSmooth(120, 330, e.w)) - e.dim) * dt; // 멀수록 조금 어둡게
     if (e === lane.main && e.vy < -40 && !e.done && Math.random() < dt * 60) spill(p.idx, e.x, e.y, e.w, 1 + Math.round(-e.vy / 300));
   }
   // 먼 것(작은 것)부터 그리고 가운데 풍등을 맨 앞에
@@ -661,7 +680,8 @@ async function previewPoll() {
     const items = (await Relay.list('playing')).sort((a, b) => (a.updatedAt || a.createdAt) - (b.updatedAt || b.createdAt)), alive = new Set(items.map(x => x.id));
     for (const e of onAir.values()) if (!e.done && !alive.has(e.id)) { e.remote = true; e.finish(); } // 외벽에서 내려간 것
     for (const it of items) {
-      if (onAir.has(it.id)) continue;
+      const e = onAir.get(it.id), to = e && !e.done && !e.hop && e.lane && panels.find(q => q.side === it.side); if (to && to !== e.p) hop(e, to, 0); // 외벽에서 반대쪽 벽으로 옮겨 간 것
+      if (e) continue;
       const p = panels.find(q => q.side === it.side) || panels[0]; it.resume = true;
       try { ready.set(it.id, URL.createObjectURL(await Relay.getFile(it.id))); } catch (e) { lastErr = e.message; continue; }
       for (let i = 0; i < 100 && p.loading; i++) await new Promise(r => setTimeout(r, 50));
@@ -691,7 +711,8 @@ setInterval(() => {
 let lampWall = '', evenOut = ''; // evenOut: 한쪽 벽에만 띄우다가 양쪽으로 바꿨을 때, 대기 풍등이 몰려 있는 벽
 function lampChanged() {
   const was = lampWall; lampWall = gbLampWall(cfg); if (was === lampWall || PREVIEW) return;
-  evenOut = lampWall ? '' : was; lastPoll = 0; poll();
+  evenOut = lampWall ? '' : was; if (gbWallQr(cfg) === 'off') { splitWalls('real'); splitWalls('test'); } // 떠 있던 풍등도 바로 나눔
+  lastPoll = 0; poll();
 }
 function applyReview(c) {
   cfg = Object.assign({ ...DEFAULT_CONFIG }, c); lampChanged(); const was = reviewOff; reviewOff = cfg.review_mode === 'off'; if (reviewOff && !was) poll();
