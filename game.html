@@ -77,7 +77,9 @@
   /* 외벽 전체 화면은 넓어서 겹쳐 섞는 층과 늘 도는 CSS 움직임을 없앰 (OBS가 밀리면 화면이 깜빡이거나 찢어짐). 색은 그대로 */
   .fcd.bg::before { animation:none; mix-blend-mode:normal; background-color:#1a110a; background-blend-mode:screen; }
   .fc u { position:absolute; top:127px; width:330px; height:4px; background:linear-gradient(90deg, transparent, #ffd98a); } .fc u::after { content:""; position:absolute; right:-14px; top:-7px; width:18px; height:18px; background:#ffe7b0; transform:rotate(45deg) skew(12deg,12deg); }
-  .fc .q { position:absolute; top:8px; width:261px; height:261px; box-sizing:border-box; padding:19.5px; border-radius:16px; background:#fff3dc; opacity:0; transition:opacity 1.2s; } .fc .q:first-child { left:116px; } .fc .q + .q { right:116px; } .fc.y.qrOn .q { opacity:1; }
+  .fc { transition:opacity 1.2s, visibility 1.2s; } .fc.v2, .bothOn .fc.v1 { opacity:0; visibility:hidden; } .bothOn .fc.v2 { opacity:1; visibility:visible; } /* v1: 기본 문구, v2: 양쪽 벽 모두 풍등일 때 */
+  .fc .say { position:absolute; left:320px; right:320px; top:0; line-height:277px; text-align:center; white-space:nowrap; font-weight:700; font-size:69px; letter-spacing:-.02em; color:#fff3dc; text-shadow:0 0 40px rgba(10,6,3,.95), 0 0 14px rgba(10,6,3,.8); }
+  .fc .q { position:absolute; top:8px; width:261px; height:261px; box-sizing:border-box; padding:19.5px; border-radius:16px; background:#fff3dc; } .fc .q:first-child { left:59px; } .fc .q + .q { right:59px; }
   .fc .q svg, .fc .q img { display:block; width:222px; height:222px; } .fc .q svg path { fill:#170d05; } /* 한 칸이 6픽셀로 딱 떨어지게 */
   .fc u:first-child { left:98px; } .fc u + u { right:98px; transform:scaleX(-1); }
   /* 외벽 전체 화면의 벽은 1080×1920보다 짧아서 글과 QR을 위로 올림 */
@@ -315,7 +317,7 @@ function localRelay() {
   };
 }
 
-const GB_BUILD = '1229-2209'; // 빌드 버전 (build_repo.py가 '월일-시분'으로 채움) — 콘솔이 외벽 화면 버전과 비교
+const GB_BUILD = '1229-2333'; // 빌드 버전 (build_repo.py가 '월일-시분'으로 채움) — 콘솔이 외벽 화면 버전과 비교
 // 새 버전 자동 반영: 1분마다 이 페이지의 최신 파일을 캐시 없이 받아 버전이 바뀌었으면 새로고침 (외벽·콘솔 전용)
 // 외벽은 새로고침해도 떠 있던 메시지를 그대로 이어서 띄우므로 안전. 받아 둔 최신 파일이 브라우저 캐시를 갱신해서 새로고침하면 바로 새 버전
 function gbAutoUpdate(ms = 60000) {
@@ -651,15 +653,15 @@ const panels = SIDES.map((side, idx) => {
 
 if (FACADE) {
   const el = document.createElement('div');
-  el.innerHTML = `<div class="fc top"><div>SAC NEW YEAR’S EVE</div><div>CONCERT</div></div>
-  <div class="fc" style="top:1302px;height:259px"><u></u><u></u><i style="--u:url(assets/facade/adieu.webp);width:725px;height:235px"></i><b style="--u:url(assets/facade/adieu.webp);width:725px;height:235px"></b></div>
-  <div class="fc y" style="top:1816px;height:277px"><div class="q">${QR}</div><div class="q">${QR}</div><i style="--u:url(assets/facade/y2026.webp);width:672px;height:245px"></i><b style="--u:url(assets/facade/y2026.webp);width:672px;height:245px"></b></div>
+  const band = (v, y, h, html) => `<div class="fc ${v}" style="top:${y}px;height:${h}px">${html}</div>`, gold = (f, w, h) => ['i', 'b'].map(t => `<${t} style="--u:url(assets/facade/${f}.webp);width:${w}px;height:${h}px"></${t}>`).join('');
+  el.innerHTML = `<div class="fc top v1"><div>SAC NEW YEAR’S EVE</div><div>CONCERT</div></div>${band('v1', 1302, 259, '<u></u><u></u>' + gold('adieu', 725, 235))}${band('v1', 1816, 277, gold('y2026', 672, 245))}
+  ${band('v2', 774, 295, gold('adieu', 725, 235))}${band('v2', 1302, 259, gold('y2026', 603, 220))}${band('v2', 1816, 277, `<div class="q">${QR}</div><div class="q">${QR}</div><div class="say">QR을 찍고 새해 소망을 띄우세요.</div>`)}
   <svg class="fcMask" width="3840" height="2400" viewBox="0 0 3840 2400"><path fill="#000" fill-rule="evenodd" d="M-9-9H3849V2409H-9Z${HOLES.map(([x, y, w, h]) => `M${x} ${y}h${w}v${h}h${-w}Z`).join('')}M1258 774A656.5 698 0 0 1 2571 774H2332A417.5 478 0 0 0 1497 774Z"/></svg>`;
   stage.append(...el.children);
 }
 // ===== 대기 화면 =====
 // QR 참여 안내가 나오는 벽은 검수 콘솔 「벽마다 나올 화면」에서 정함. 그 밖에는 제목과 시계가 번갈아 나옴
-const SCENE_MS = 12000, bandQr = stage.querySelector('.fc.y');
+const SCENE_MS = 12000;
 function syncScene() {
   const turn = Math.floor(Date.now() / SCENE_MS);
   for (const p of panels) {
@@ -669,8 +671,8 @@ function syncScene() {
     p.el.querySelectorAll('.scene').forEach(x => x.classList.toggle('on', x.dataset.s === s));
     p.el.classList.toggle('qrOn', s === 'qr'); p.bg.classList.toggle('busy', busy);
   }
-  // 외벽 전체 화면: 양쪽 벽 모두 풍등이 나오는 동안에는 가운데 맨 아래 띠의 양 끝에 QR (자동일 때는 왼쪽 벽 QR이 내려간 동안)
-  if (bandQr) bandQr.classList.toggle('qrOn', cfg.intake !== 'closed' && !gbLampWall(cfg) && !panels.some(p => p.scene === 'qr'));
+  // 외벽 전체 화면: 양쪽 벽 모두 풍등이 나오는 동안에는 가운데 띠 문구를 Adieu · 2026 · QR 안내로 (자동일 때는 왼쪽 벽 QR이 내려간 동안)
+  if (FACADE) stage.classList.toggle('bothOn', cfg.intake !== 'closed' && !gbLampWall(cfg) && !panels.some(p => p.scene === 'qr'));
 }
 // 시계 · 남은 시간 (기본: 2027-01-01 00:00 KST, 테스트는 ?target=2026-11-18T16:00:00+09:00)
 const TARGET = new Date(QS.get('target') || '2027-01-01T00:00:00+09:00').getTime();
