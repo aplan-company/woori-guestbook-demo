@@ -79,8 +79,8 @@
   .fc u { position:absolute; top:127px; width:330px; height:4px; background:linear-gradient(90deg, transparent, #ffd98a); } .fc u::after { content:""; position:absolute; right:-14px; top:-7px; width:18px; height:18px; background:#ffe7b0; transform:rotate(45deg) skew(12deg,12deg); }
   .fc { transition:opacity 1.2s, visibility 1.2s; } .fc.v2, .bothOn .fc.v1 { opacity:0; visibility:hidden; } .bothOn .fc.v2 { opacity:1; visibility:visible; } /* v1: 기본 문구, v2: 양쪽 벽 모두 풍등일 때 */
   .fc .say { position:absolute; left:320px; right:320px; top:0; line-height:277px; text-align:center; white-space:nowrap; font-weight:700; font-size:69px; letter-spacing:-.02em; color:#fff3dc; text-shadow:0 0 40px rgba(10,6,3,.95), 0 0 14px rgba(10,6,3,.8); }
-  .fc .q { position:absolute; top:8px; width:261px; height:261px; box-sizing:border-box; padding:19.5px; border-radius:16px; background:#fff3dc; } .fc .q:first-child { left:59px; } .fc .q + .q { right:59px; }
-  .fc .q svg, .fc .q img { display:block; width:222px; height:222px; } .fc .q svg path { fill:#170d05; } /* 한 칸이 6픽셀로 딱 떨어지게 */
+  .fc .q { position:absolute; top:30px; width:217px; height:217px; box-sizing:border-box; padding:16px; border-radius:16px; background:#fff3dc; } .fc .q:first-child { left:81px; } .fc .q + .q { right:81px; }
+  .fc .q svg, .fc .q img { display:block; width:185px; height:185px; } .fc .q svg path { fill:#170d05; } /* 한 칸이 5픽셀로 딱 떨어지게 */
   .fc u:first-child { left:98px; } .fc u + u { right:98px; transform:scaleX(-1); }
   /* 외벽 전체 화면의 벽은 1080×1920보다 짧아서 글과 QR을 위로 올림 */
   .fcd .sc-qr { top:-355px; } .fcd .sc-title .pill { margin-top:290px; } .fcd .sc-clock .label { margin-top:260px; }
@@ -320,7 +320,7 @@ function localRelay() {
   };
 }
 
-const GB_BUILD = '1231-1531'; // 빌드 버전 (build_repo.py가 '월일-시분'으로 채움) — 콘솔이 외벽 화면 버전과 비교
+const GB_BUILD = '1231-1627'; // 빌드 버전 (build_repo.py가 '월일-시분'으로 채움) — 콘솔이 외벽 화면 버전과 비교
 // 새 버전 자동 반영: 1분마다 이 페이지의 최신 파일을 캐시 없이 받아 버전이 바뀌었으면 새로고침 (외벽·콘솔 전용)
 // 외벽은 새로고침해도 떠 있던 메시지를 그대로 이어서 띄우므로 안전. 받아 둔 최신 파일이 브라우저 캐시를 갱신해서 새로고침하면 바로 새 버전
 function gbAutoUpdate(ms = 60000) {
