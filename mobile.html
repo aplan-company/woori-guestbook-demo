@@ -171,7 +171,7 @@
 <video id="review" playsinline muted autoplay loop></video><img id="reviewImg" alt="">
 <canvas id="gl" aria-hidden="true"></canvas>
 <div id="livePill"><span class="pill"><i class="dot"></i><span id="liveTxt">LIVE</span></span></div>
-<div class="ver">v1231-1844</div>
+<div class="ver">v1231-1848</div>
 
 <!-- 0. 타이틀 -->
 <section id="s-title" class="screen on">
@@ -545,7 +545,7 @@ function localRelay() {
   };
 }
 
-const GB_BUILD = '1231-1844'; // 빌드 버전 (build_repo.py가 '월일-시분'으로 채움) — 콘솔이 외벽 화면 버전과 비교
+const GB_BUILD = '1231-1848'; // 빌드 버전 (build_repo.py가 '월일-시분'으로 채움) — 콘솔이 외벽 화면 버전과 비교
 // 새 버전 자동 반영: 1분마다 이 페이지의 최신 파일을 캐시 없이 받아 버전이 바뀌었으면 새로고침 (외벽·콘솔 전용)
 // 외벽은 새로고침해도 떠 있던 메시지를 그대로 이어서 띄우므로 안전. 받아 둔 최신 파일이 브라우저 캐시를 갱신해서 새로고침하면 바로 새 버전
 function gbAutoUpdate(ms = 60000) {
@@ -1231,17 +1231,19 @@ function doneButtons() { if (view === 'done') recBlob && !keep.done ? buttons('b
 
 // ---- 기념 영상: 풍등에 담긴 모습 그대로 내 폰에 저장 (사진으로 참여해도 촛불이 흔들리는 영상으로)
 // 사진첩에 저장: 아이폰은 웹에서 사진첩에 바로 넣을 수 없어 공유 창(「이미지 저장」·「비디오 저장」)을 띄우고, 안드로이드는 내려받으면 갤러리에 보임
-// 카카오톡 등 앱 안의 브라우저(안드로이드)는 내려받기가 조용히 실패하므로 저장된 척하지 않고 안내함. 돌려주는 값: 'shared' | 'saved' | 'cancel' | 'blocked'
+// 카카오톡 등 앱 안의 브라우저(안드로이드)는 내려받기가 조용히 실패하므로 저장된 척하지 않고 안내함. 돌려주는 값: 'shared' | 'saved' | 'cancel' | 'blocked' | 'retry'
 async function savePhone(blob, name) {
   const file = new File([blob], name, { type: blob.type });
   if ((IOS || INAPP) && canShareFile(file)) {
     try { await navigator.share({ files: [file] }); return 'shared'; } // 제목을 함께 넘기면 「이미지 저장」이 빠질 수 있어 파일만 넘김
-    catch (e) { if (e && e.name === 'AbortError') return 'cancel'; if (INAPP) return 'blocked'; }
+    catch (e) { if (e && e.name === 'AbortError') return 'cancel'; if (INAPP) return 'blocked'; if (IOS) return 'retry'; } // 아이폰에서 내려받기로 넘어가면 사진첩이 아니라 「파일」 앱에 들어감
   }
   if (INAPP) return 'blocked';
   const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 60000);
   return 'saved';
 }
+const RETRY = '저장 창이 열리지 않았어요. 한 번 더 눌러 주세요.';
+const SAVED = IOS ? '「파일」 앱의 다운로드에 저장했어요.' : '저장했어요. 갤러리의 다운로드 앨범에 있어요.';
 const BLOCKED = '이 앱 안에서는 저장할 수 없어요. 화면을 캡처해 간직해 주세요.';
 // 저장 버튼: 카메라로 찍은 원본이 아니라 풍등에 합성된 이미지를 저장. 미리보기에 들어올 때 미리 만들어 둠(아이폰 공유 창은 누른 직후에만 열림)
 async function saveLantern(btn) {
@@ -1254,7 +1256,7 @@ async function saveLantern(btn) {
     if (IOS || INAPP) return back('준비됐어요. 한 번 더 눌러 주세요', 6000);
   }
   const r = await savePhone(b, 'woori-lantern-2027.jpg');
-  back(r === 'cancel' ? t0 : r === 'blocked' ? BLOCKED : r === 'shared' ? '완료했어요' : '저장했어요. 갤러리에서 확인해 주세요');
+  back(r === 'cancel' ? t0 : r === 'blocked' ? BLOCKED : r === 'retry' ? RETRY : r === 'shared' ? '완료했어요' : SAVED);
 }
 $('save').onclick = () => saveLantern($('save')); $('save2').onclick = () => saveLantern($('save2'));
 if (IOS) $('save').textContent = '사진첩에 저장 (공유 창에서 저장 선택)';
@@ -1283,8 +1285,8 @@ $('b-keepYes').onclick = async () => {
 };
 async function keepSave() {
   const r = await savePhone(keep.blob, keep.name); if (r === 'cancel') return;
-  if (r === 'blocked') { $('keepDesc').textContent = BLOCKED; return; }
-  if (r === 'saved') $('keepDesc').textContent = '저장했어요. 갤러리(다운로드)에서 볼 수 있어요.';
+  if (r === 'blocked' || r === 'retry') { $('keepDesc').textContent = r === 'retry' ? RETRY : BLOCKED; return; }
+  if (r === 'saved') $('keepDesc').textContent = SAVED;
   keepFinish(r === 'saved');
 }
 function keepFinish(saved) { keep.done = true; $('b-keepYes').textContent = saved ? '저장했어요' : '완료했어요'; setTimeout(() => { keepClose(); doneButtons(); }, saved ? 2600 : 900); }
