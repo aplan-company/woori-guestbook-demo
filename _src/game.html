@@ -239,6 +239,7 @@ const loading = new Set();
 const fileFails = new Map(); // id → 파일 받기 실패 횟수
 let pendingList = [];      // 아직 검수 중인 항목 (미리 받기 대상)
 let paused = false, played = 0, lastErr = '';
+let cfgOk = false;         // 콘솔 설정을 한 번이라도 받았는지 (고정·최대 개수를 알기 전에는 띄우거나 내리지 않음)
 let reviewOff = false;     // 검수 OFF: 접수 즉시 송출 대기열로
 const autoOk = new Set();
 
@@ -246,6 +247,12 @@ let lastItems = new Map(); // 가장 최근에 받은 목록 (콘솔에서 벽�
 function reroute(it, side) { it.side = side; it.updatedAt = Date.now(); Relay.setStatus(it.id, 'approved', side).catch(() => {}); }
 const noLamp = (side) => { const w = gbLampWall(cfg); return !!w && side !== w; }; // 풍등을 띄우지 않는 벽인지
 let polling = false, pollAgain = false, lastPoll = 0, pollT = 0;
+const LS_ORD = 'woori-gb-order'; let ordWas = []; // 벽에 올라온 순서 (새로고침해도 먼저 올라온 풍등부터 내보내려고 이 PC에 적어 둠)
+try { ordWas = JSON.parse(localStorage.getItem(LS_ORD) || '[]'); } catch (e) {}
+const gone = new Map();  // 이 화면이 송출 완료로 내린 풍등 id → 서버에 다시 알린 시각 (네트워크가 끊겨 기록이 안 됐으면 다시 알림)
+const badAt = new Map(); // 파일을 열지 못한 풍등 id → {n 횟수, t 마지막 시각, ord}
+function markPlayed(id, side) { gone.set(id, Date.now()); Relay.setStatus(id, 'played', side).catch(() => {}); }
+const ordOf = (it) => { const i = ordWas.indexOf(it.id); return i < 0 ? 1e6 : i; };
 const RESUME_MAX = 12 * 3600 * 1000; // 송출 화면이 다시 켜질 때 이어서 띄울 '송출 중' 기록의 최대 나이 (그보다 오래된 건 지난 행사 기록)
 async function poll() {
   if (PREVIEW) return previewPoll();
@@ -262,16 +269,19 @@ async function poll() {
     // 이 화면이 막 켜졌을 때(새로고침·PC 재시작·「송출 화면 새로고침」) 이미 '송출 중'인 메시지는 그대로 다시 띄움 (절대 파기하지 않음)
     // 단, 오래전(RESUME_MAX 넘게) 송출 화면이 꺼지면서 남긴 기록만 송출 완료 처리 — 콘솔 「지금 외벽에」에 유령으로 남지 않게
     if (!poll.cleaned) { poll.cleaned = true;
-      const resume = items.filter(it => it.status === 'playing' && !onAir.has(it.id)).sort((a, b) => (a.updatedAt || a.createdAt) - (b.updatedAt || b.createdAt));
+      const resume = items.filter(it => it.status === 'playing' && !onAir.has(it.id)).sort((a, b) => ordOf(a) - ordOf(b) || (a.updatedAt || a.createdAt) - (b.updatedAt || b.createdAt)); // 올라온 순서 그대로
       for (const it of resume) {
         if (Date.now() - (it.updatedAt || it.createdAt || 0) > RESUME_MAX) { it.status = 'played'; Relay.setStatus(it.id, 'played', it.side).catch(() => {}); continue; }
-        seen.add(it.id); it.resume = true; if (!SIDES.includes(it.side)) it.side = SIDES[0]; queue.push(it); // 원래 벽(side)으로 먼저 돌아감
+        seen.add(it.id); it.resume = true; it.ord = ++ordN; if (!SIDES.includes(it.side)) it.side = SIDES[0]; queue.push(it); // 원래 벽(side)으로 먼저 돌아감
       } }
     for (const it of items) {
       if (it.status === 'pending' && reviewOff && !autoOk.has(it.id)) { autoOk.add(it.id); it.side = gbNextSide(items.filter(x => x !== it), cfg); it.status = 'approved'; it.updatedAt = Date.now(); Relay.setStatus(it.id, 'approved', it.side).catch(() => autoOk.delete(it.id)); }
       // 벽이 정해지지 않은 풍등(예전 콘솔에서 승인 등)이나, 풍등을 띄우지 않기로 한 벽 차례인 풍등은 여기서 벽을 정해 관객 폰에도 알림
       if (it.status === 'approved' && !onAir.has(it.id) && (!SIDES.includes(it.side) || noLamp(it.side))) reroute(it, gbNextSide(items.filter(x => x !== it), cfg));
-      if (it.status === 'approved' && !seen.has(it.id)) { seen.add(it.id); queue.push(it); }
+      if (it.status === 'playing' && gone.has(it.id)) { if (Date.now() - gone.get(it.id) > 5000) markPlayed(it.id, it.side); continue; }
+      const bad = badAt.get(it.id); if (bad && Date.now() - bad.t < (bad.n < 3 ? 3000 : 60000)) continue; // 못 연 파일은 조금 뒤 다시
+      // 이 화면에 없는 '송출 중' 풍등도 띄움: 다른 곳에서 열린 외벽 화면이 먼저 가져갔거나, 이 화면이 한 번 열지 못한 것
+      if ((it.status === 'approved' || (it.status === 'playing' && !onAir.has(it.id) && SIDES.includes(it.side))) && !seen.has(it.id)) { seen.add(it.id); if (bad && bad.ord) it.ord = bad.ord; it.up = it.status === 'playing'; queue.push(it); }
     }
     // 살아 있는 목록은 위에서 이 화면이 직접 승인한 것(검수 OFF)까지 넣은 뒤에 만듦
     // (예전엔 승인 전에 만들어서, 검수 OFF일 때 외벽이 먼저 승인한 메시지가 대기열에서 빠진 채 영영 안 나왔음 — 시뮬레이션에서 발견)
@@ -303,29 +313,28 @@ async function preload() {
       ready.set(it.id, URL.createObjectURL(blob));
       schedule();
     }).catch(e => { // 파일이 없으면(이미 파기 등) 건너뜀. 잠깐 끊긴 거면 다음 확인 때 다시 받도록 3번까지는 다시 시도
-      const qi = queue.findIndex(q => q.id === it.id); if (qi >= 0) queue.splice(qi, 1);
       const n = (fileFails.get(it.id) || 0) + 1; fileFails.set(it.id, n);
+      if (it.resume && n < 6 && !/파기/.test(e.message)) { lastErr = e.message; return; } // 떠 있던 풍등은 대기열에 남겨 두고 다시 받음
+      const qi = queue.findIndex(q => q.id === it.id); if (qi >= 0) queue.splice(qi, 1);
       if (n < 3 && !/파기/.test(e.message)) seen.delete(it.id);
       lastErr = e.message;
     }).finally(() => loading.delete(it.id));
   }
 }
 
-// 동시 송출 설정 (검수 콘솔 「동시 송출」): 벽마다 가운데 1개를 포함해 최대 N개(1~10) · 'auto' 대기 인원에 따라 1~10개
+// 동시 송출 설정 (검수 콘솔 「벽마다 함께 띄우기」): 벽마다 가운데 1개를 포함해 최대 N개(1~10) · 'auto'는 최대 개수(10)까지. 떠 있는 풍등을 줄이지 않음
 let multiMode = '10';
 function wallCap() {
-  if (multiMode === 'auto') { const b = queue.length + pendingList.length; return b <= 1 ? 1 : b <= 3 ? 2 : b <= 6 ? 3 : b <= 10 ? 4 : b <= 14 ? 6 : b <= 20 ? 8 : 10; }
   return Math.max(1, Math.min(GB_MAX, +multiMode || GB_MAX));
 }
 // ===== 풍등 연출 =====
 // 새 풍등이 아래에서 떠올라 가운데에 크게 머무르고, 머무는 시간이 지나면 물러나 벽 전체(가운데 포함)에 고르게 자리 잡음.
 // 자리 잡은 풍등은 다음 풍등이 들어올 때까지 제자리에서 둥실거리기만 하고, 새 풍등이 올 때마다 한 단계씩 멀어짐(작아짐). 하나는 아래쪽에 아주 가깝게 떠 있음.
-// 「동시 송출」 개수를 넘으면 가장 오래된(가장 먼) 풍등부터 사라지고, 이때 송출 완료(파기)로 처리됨.
+// 떠 있는 풍등은 시간이 지나도 내려가지 않음. 벽이 최대 개수로 찬 뒤 새 풍등이 들어올 때만, 먼저 올라온 풍등부터 하나씩 위로 날아가고 이때 송출 완료(파기)로 처리됨.
 // 머무는 시간 'keep': 다음 풍등이 올 때까지 가운데에 계속 (최소 10초). 📌고정된 풍등은 스태프가 내릴 때까지 남음(자리는 옮겨 감)
 let holdMode = '10', pins = new Set(), testOn = false, testT0 = 0, evOn = false, hid = false, hidT0 = 0; // hid: 테스트 풍등·행사 영상 때문에 실제 풍등이 가려져 있음
 const onAir = new Map(); // id → 풍등
 const MIN_SHOW = 10000;  // 계속 모드에서 교대되기 전 최소 노출 시간
-const LINGER = 20000;    // 다음 풍등이 없을 때 머무는 시간이 지난 뒤 더 떠 있는 시간. 지나면 벽을 비우고 대기 화면(QR 안내)으로
 const holdMs = () => holdMode === 'keep' ? MIN_SHOW : (+holdMode || 10) * 1000;
 const LK = (FACADE ? PANEL_H - 180 : PANEL_H) / 1920, LS = FACADE ? .89 : 1; // 벽이 짧으면 자리는 세로로 좁히고 풍등은 조금 작게
 const MAIN = [540, 820 * LK, 640 * LS];
@@ -335,20 +344,21 @@ const HOMES = [[540, 745], [185, 935], [895, 560], [540, 365], [885, 1000], [190
 const glStage = new GbStage(glc, !FACADE, !ONE); // 외벽 전체 화면은 넓어서 가장자리 다듬기를 끔 (그림이 이미 부드러움)
 const cleanMsg = (it) => String(it.message || '');
 function makeLantern(it, src, isPhoto) {
-  const e = { id: it.id, it, src, isPhoto, test: !!it.test, front: new GbFront(768, cleanMsg(it)), start: performance.now(), mainT: performance.now(), seq: 0, s: null, near: false, nearN: 0, fade: false, done: false, remote: false, gone: 0,
+  const e = { id: it.id, it, src, isPhoto, test: !!it.test, front: new GbFront(768, cleanMsg(it)), start: performance.now(), mainT: performance.now(), seq: 0, s: null, near: false, nearN: 0, done: false, remote: false, gone: 0,
     x: MAIN[0], y: 2420, w: 360, vx: 0, vy: 0, vw: 0, a: 1, dim: 1, ph: Math.random() * 6.28, n: Math.floor(Math.random() * 3), finish: () => release(e) };
   document.fonts && document.fonts.load('40px NanumPen', cleanMsg(it) || '가').then(() => { e.front.msg = null; e.fresh = true; }).catch(() => {});
   e.fresh = true; return e;
 }
 // 풍등 하나를 가운데로. 있던 풍등은 뒤쪽으로 물러남
 function admit(p, lane, e, instant) {
-  e.p = p; e.lane = lane; lane.list.push(e); lane.main = e; e.mainT = performance.now(); e.seq = ++seqN;
+  e.p = p; e.lane = lane; lane.list.push(e); lane.main = e; e.mainT = performance.now(); e.seq = ++seqN; if (e.ord === undefined) e.ord = e.it.ord || ++ordN; if (!e.test) saveOrder();
   if (!PREVIEW || lane === p.test) trim(lane); arrange(p, lane);
   if (instant) { layout(lane); for (const x of lane.list) if (!x.done) { [x.x, x.y, x.w] = x.t; x.vx = x.vy = x.vw = 0; } e.a = 0; }
   else { e.x = MAIN[0] + (p.idx ? 90 : -90); e.vy = -260; }
   syncScene();
 }
-let seqN = 0;
+let seqN = 0, ordN = 0; // seq: 자리 배치용, ord: 벽에 올라온 순서(반대쪽 벽으로 옮겨 가도 그대로)
+function saveOrder() { if (!PREVIEW) try { localStorage.setItem(LS_ORD, JSON.stringify([...[...onAir.values()].filter(e => !e.done && e.ord).sort((a, b) => a.ord - b.ord), ...queue.filter(q => q.resume)].map(e => e.id))); } catch (err) {} }
 // 새 풍등이 들어올 때 한 번, 떠 있는 풍등 모두의 크기와 자리를 다시 정함 (그 사이에는 자리가 바뀌지 않음)
 function arrange(p, lane) {
   const live = lane.list.filter(e => !e.done).sort((a, b) => b.seq - a.seq), old = live.find(e => e.near);
@@ -377,23 +387,30 @@ function splitWalls(key) {
   const c = live(a).filter(e => e !== a[key].main).sort((x, y) => y.seq - x.seq), n = Math.floor((live(a).length - live(b).length) / 2);
   [...c.filter((e, i) => i % 2 === 0), ...c.filter((e, i) => i % 2)].slice(0, n).forEach((e, i) => hop(e, b, i * 260));
 }
+// 풍등을 띄우지 않기로 한 벽(QR 안내)에 떠 있던 풍등을 반대쪽 벽으로 옮김. 합쳐서 최대 개수를 넘는 만큼만 먼저 올라온 순서로 하나씩 위로 날려 보냄
+function mergeWall(p, o) {
+  const now = performance.now(), live = q => q.real.list.filter(e => !e.done && !e.leaveAt), mine = live(p).filter(e => !pinned(e) && !e.hop); if (!mine.length) return;
+  const there = [...live(o), ...live(p).filter(e => e.hop)], room = Math.max(0, wallCap() - there.filter(pinned).length), all = [...mine, ...there.filter(e => !pinned(e))].sort((a, b) => b.ord - a.ord);
+  all.slice(room).reverse().forEach((e, i) => { if (!e.hop) e.leaveAt = now + i * 900; });
+  mine.filter(e => !e.leaveAt).forEach((e, i) => hop(e, o, i * 260));
+}
 function hop(e, to, wait) { e.hop = { to, at: performance.now() + wait }; if (!e.test) Relay.setStatus(e.id, 'playing', to.side).catch(() => {}); }
 function land(e) {
   const from = e.p, old = e.lane, p = e.hop.to, lane = e.test ? p.test : p.real; e.hop = null;
   old.list.splice(old.list.indexOf(e), 1); if (old.main === e) old.main = null;
   e.p = p; e.lane = lane; e.near = false; e.s = null; lane.list.push(e); if (!lane.main) { lane.main = e; e.mainT = performance.now(); }
   if (old.list.some(x => !x.done)) arrange(from, old); arrange(p, lane);
-  e.x = e === lane.main ? MAIN[0] : e.s[0]; e.y = 2420; e.vx = e.vw = 0; e.vy = -260; e.a = 1; syncScene();
+  e.x = e === lane.main ? MAIN[0] : e.s[0]; e.y = 2420; e.vx = e.vw = 0; e.vy = -260; e.a = 1; if (!PREVIEW) trim(lane); syncScene();
 }
 const pinned = (e) => !e.test && pins.has(e.id);
-function trim(lane) { // 개수를 넘으면 오래된 것부터 날려 보냄 (고정된 풍등은 제외)
-  const cap = lane === lane.list[0].p.test && multiMode === 'auto' ? GB_MAX : wallCap();
-  for (;;) { const on = lane.list.filter(e => !e.done); if (on.length <= cap) return; const v = on.filter(e => e !== lane.main && !pinned(e)).sort((a, b) => a.start - b.start)[0]; if (!v) return; v.fade = true; v.finish(); }
+function trim(lane) { // 개수를 넘으면 먼저 올라온 것부터 위로 날려 보냄 (고정된 풍등은 제외)
+  const cap = wallCap();
+  for (;;) { const on = lane.list.filter(e => !e.done); if (on.length <= cap) return; const v = on.filter(e => e !== lane.main && !pinned(e)).sort((a, b) => a.ord - b.ord)[0]; if (!v) return; v.finish(); }
 }
 function release(e) { // 하늘 위로 날아가며 송출 완료 → 중간지점에서 즉시 파기 (콘솔에서 내린 건 이미 처리됨)
   if (e.done) return; e.done = true; e.gone = performance.now(); if (e.lane && e.lane.main === e) e.lane.main = null;
   if (e.test) return;
-  if (!e.remote) Relay.setStatus(e.id, 'played', e.p.side).catch(() => {});
+  if (!e.remote) markPlayed(e.id, e.p.side);
   if (!PREVIEW) { played++; lights++; try { localStorage.setItem(LS_KEY, lights); } catch (err) {} }
 }
 function dispose(e) {
@@ -412,17 +429,22 @@ function spawn(p, it, instant) {
     if (e.done) { URL.revokeObjectURL(url); onAir.delete(it.id); return; } // 여는 사이에 콘솔에서 내림
     if (!isPhoto) src.play().catch(() => {});
     e.start = performance.now(); admit(p, p.real, e, instant); if (hid && !isPhoto) src.pause();
-    if (!it.resume) Relay.setStatus(it.id, 'playing', p.side).catch(() => {});
+    badAt.delete(it.id); if (!it.resume && !it.up) Relay.setStatus(it.id, 'playing', p.side).catch(() => {});
     preload(); schedule(); };
-  const bad = () => { if (settled) return; settled = true; clearTimeout(guard); p.loading = false; if (!e.done) release(e); URL.revokeObjectURL(url); onAir.delete(it.id); schedule(); }; // 열리지 않는 파일은 건너뜀
+  const bad = () => { if (settled) return; settled = true; clearTimeout(guard); p.loading = false; URL.revokeObjectURL(url); onAir.delete(it.id);
+    // 열리지 않는 파일: 지우지 않고 나중에 다시 엶 (다른 화면에서는 잘 나오고 있을 수 있음). 처음부터 세 번 다 못 연 새 풍등만 송출 완료로 넘김
+    const b = badAt.get(it.id) || { n: 0 }; b.n++; b.t = Date.now(); b.ord = it.ord; badAt.set(it.id, b);
+    if (!e.done) { const c = lastItems.get(it.id); if (b.n >= 3 && !it.resume && !it.up && (!c || c.status === 'approved')) markPlayed(it.id, p.side); else seen.delete(it.id); }
+    schedule(); };
   if (isPhoto) { src.onload = ok; src.onerror = bad; src.src = url; guard = setTimeout(bad, 5000); }
-  else { src.muted = src.playsInline = src.loop = true; src.onloadeddata = ok; src.onerror = bad; src.src = url; src.load(); guard = setTimeout(bad, 15000); }
+  else { src.muted = src.playsInline = src.loop = true; src.onloadeddata = ok; src.onerror = bad; src.src = url; src.load(); src.play().catch(() => {}); guard = setTimeout(bad, 15000); }
 }
 function schedule() {
-  if (paused || PREVIEW || hid || !glStage.ok) return; // 테스트 풍등·행사 영상 표시 중에는 실제 풍등이 대기열에서 기다림
+  if (paused || PREVIEW || hid || !glStage.ok || (!cfgOk && performance.now() < 20000)) return; // 테스트 풍등·행사 영상 표시 중에는 실제 풍등이 대기열에서 기다림
   const now = performance.now(), cap = wallCap();
   for (const p of panels) {
     const lane = p.real, m = lane.main, live = lane.list.filter(e => !e.done), off = noLamp(p.side);
+    if (off && !panels.some(q => q.loading) && !queue.some(q => q.resume)) mergeWall(p, panels.find(q => q !== p));
     if (p.loading) continue;
     const mine = queue.filter(q => q.side === p.side), back = mine.find(q => q.resume), next = back || (off ? null : mine[0]);
     if (back) { if (ready.has(back.id)) { queue.splice(queue.indexOf(back), 1); spawn(p, back, true); } continue; } // 화면이 다시 켜졌을 때는 원래 모습으로 바로
@@ -436,8 +458,6 @@ function schedule() {
     }
     if (!live.length) continue;
     if (!m && live.length === 1 && !(off && !pinned(live[0]))) { if (!p.emptyT) p.emptyT = now; if (now - p.emptyT > 1600) { p.emptyT = 0; recall(live[0]); } continue; } // 하나만 남으면 다시 가운데로
-    if (holdMode !== 'keep' || off) if (now - Math.max(...live.map(e => e.mainT)) >= holdMs() + (off ? 0 : LINGER))
-      live.filter(e => !pinned(e)).sort((a, b) => b.w - a.w).forEach((e, i) => { if (!e.leaveAt) e.leaveAt = now + i * 450; });
   }
 }
 function recall(e) { e.lane.main = e; e.near = false; e.mainT = performance.now(); e.front.resize(768); e.fresh = true; }
@@ -579,8 +599,7 @@ function drawLane(G, p, lane, t, dt) {
   layout(lane); const now = performance.now(); lane.here = (lane.here || 0) + ((lane.main ? 1 : 0) - (lane.here || 0)) * Math.min(1, dt * 1.6);
   for (const e of [...lane.list]) {
     if (e.leaveAt && now >= e.leaveAt && !e.done) e.finish();
-    if (e.done && e.fade) { e.a -= dt / 2.2; e.w *= 1 - .09 * dt; e.y -= 22 * dt; if (e.a <= 0) { dispose(e); continue; } } // 가장 먼 풍등은 멀리서 스르르 사라짐
-    else if (e.done) { const T = (now - e.gone) / 1000; e.vy += (-520 - e.vy) * dt * .9; e.y += e.vy * dt; e.x += (e.vx *= 1 - dt) * dt; e.w = Math.max(120, e.w - e.w * .22 * dt); if (e.y < -e.w * .8 || T > 9) { dispose(e); continue; } }
+    if (e.done) { const T = (now - e.gone) / 1000; e.vy += (-520 - e.vy) * dt * .9; e.y += e.vy * dt; e.x += (e.vx *= 1 - dt) * dt; e.w = Math.max(120, e.w - e.w * .22 * dt); if (e.y < -e.w * .8 || T > 9) { dispose(e); continue; } }
     else if (e.hop && now >= e.hop.at) { e.a -= dt / .8; e.y -= 60 * dt; if (e.a <= 0) { land(e); continue; } }
     else { const on = e === lane.main, om = on ? 1.9 : 1.25; // 임계 감쇠 스프링: 부드럽게 출발해 흔들림 없이 멈춤
       ['x', 'y', 'w'].forEach((q, i) => { const v = 'v' + q; e[v] += (om * om * (e.t[i] - e[q]) - 2 * om * e[v]) * dt; e[q] += e[v] * dt; }); }
@@ -785,6 +804,7 @@ function lampChanged() {
   lastPoll = 0; poll();
 }
 function applyReview(c) {
+  cfgOk = true;
   cfg = Object.assign({ ...DEFAULT_CONFIG }, c); lampChanged(); const was = reviewOff; reviewOff = cfg.review_mode === 'off'; if (reviewOff && !was) poll();
   holdMode = gbHold(cfg); pins = new Set(gbPins(cfg)); multiMode = String(cfg.wall_multi || GB_MAX); setTest(cfg.wall_test === 'on'); evApply();
   if (!PREVIEW) for (const p of panels) if (p.real.list.length) trim(p.real);
