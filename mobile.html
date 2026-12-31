@@ -171,7 +171,7 @@
 <video id="review" playsinline muted autoplay loop></video><img id="reviewImg" alt="">
 <canvas id="gl" aria-hidden="true"></canvas>
 <div id="livePill"><span class="pill"><i class="dot"></i><span id="liveTxt">LIVE</span></span></div>
-<div class="ver">v1231-1523</div>
+<div class="ver">v1231-1535</div>
 
 <!-- 0. 타이틀 -->
 <section id="s-title" class="screen on">
@@ -545,7 +545,7 @@ function localRelay() {
   };
 }
 
-const GB_BUILD = '1231-1523'; // 빌드 버전 (build_repo.py가 '월일-시분'으로 채움) — 콘솔이 외벽 화면 버전과 비교
+const GB_BUILD = '1231-1535'; // 빌드 버전 (build_repo.py가 '월일-시분'으로 채움) — 콘솔이 외벽 화면 버전과 비교
 // 새 버전 자동 반영: 1분마다 이 페이지의 최신 파일을 캐시 없이 받아 버전이 바뀌었으면 새로고침 (외벽·콘솔 전용)
 // 외벽은 새로고침해도 떠 있던 메시지를 그대로 이어서 띄우므로 안전. 받아 둔 최신 파일이 브라우저 캐시를 갱신해서 새로고침하면 바로 새 버전
 function gbAutoUpdate(ms = 60000) {
@@ -682,15 +682,15 @@ class GbFront {
 
 class GbStage {
   // X·Y·K: 이제부터 그리는 것의 시작 자리와 크기 배율 (외벽 전체 화면에서 벽마다 자리와 크기가 다름). at()으로 바꿈
-  constructor(canvas, smooth = true) {
+  constructor(canvas, smooth = true, alpha = true) {
     this.c = canvas; this.at(0, 0); this.ok = false; this.textures = new Map();
-    const opt = { alpha: true, premultipliedAlpha: true, antialias: smooth, powerPreference: 'high-performance' };
+    const opt = { alpha, premultipliedAlpha: true, antialias: smooth, powerPreference: 'high-performance' };
     const gl = this.gl = canvas.getContext('webgl2', opt) || canvas.getContext('webgl', opt); if (!gl) return;
     this.gl2 = typeof WebGL2RenderingContext !== 'undefined' && gl instanceof WebGL2RenderingContext;
     gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA); // 미리 곱한 알파: a=0 이면 '빛 더하기', 아니면 보통 겹치기
     gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true);
     const sh = (t, s) => { const o = gl.createShader(t); gl.shaderSource(o, s); gl.compileShader(o); if (!gl.getShaderParameter(o, gl.COMPILE_STATUS)) console.error(gl.getShaderInfoLog(o)); return o; };
-    const prog = (vs, fs, attrs) => { const p = gl.createProgram(); gl.attachShader(p, sh(gl.VERTEX_SHADER, vs)); gl.attachShader(p, sh(gl.FRAGMENT_SHADER, 'precision mediump float;' + fs));
+    const prog = this.prog = (vs, fs, attrs) => { const p = gl.createProgram(); gl.attachShader(p, sh(gl.VERTEX_SHADER, vs)); gl.attachShader(p, sh(gl.FRAGMENT_SHADER, 'precision mediump float;' + fs));
       attrs.forEach((a, i) => gl.bindAttribLocation(p, i, a)); gl.linkProgram(p); if (!gl.getProgramParameter(p, gl.LINK_STATUS)) console.error(gl.getProgramInfoLog(p));
       const u = {}; for (let i = 0, n = gl.getProgramParameter(p, gl.ACTIVE_UNIFORMS); i < n; i++) { const k = gl.getActiveUniform(p, i).name; u[k] = gl.getUniformLocation(p, k); } return { p, u }; };
     this.pSprite = prog('attribute vec2 p;attribute vec2 t;attribute vec4 k;uniform vec2 R;varying vec2 v;varying vec4 c;void main(){v=t;c=k;gl_Position=vec4(p.x/R.x*2.-1.,1.-p.y/R.y*2.,0.,1.);}',
@@ -742,9 +742,17 @@ class GbStage {
   }
   upload(t, src) { const gl = this.gl; gl.bindTexture(gl.TEXTURE_2D, t); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, src); if (t.mip) gl.generateMipmap(gl.TEXTURE_2D); }
   free(front) { const t = this.textures.get(front); if (t) { this.gl.deleteTexture(t); this.textures.delete(front); } }
-  begin(W, H, scale = 1) {
+  // soft: 풍등 그림을 화면보다 작은 별도 그림에 그릴 때의 크기 배율. compose()에서 배경과 합쳐 화면에 그림 (없으면 화면에 바로 그림)
+  begin(W, H, scale = 1, soft = 0) {
     const gl = this.gl, cw = Math.round(W * scale), ch = Math.round(H * scale); if (this.c.width !== cw || this.c.height !== ch) { this.c.width = cw; this.c.height = ch; }
-    this.W = W; this.H = H; this.S = scale; gl.viewport(0, 0, cw, ch); gl.disable(gl.SCISSOR_TEST); gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT); this.k = 0;
+    this.W = W; this.H = H; this.S = scale; this.vw = cw; this.vh = ch;
+    if (soft) {
+      this.S = scale * soft; this.vw = Math.round(W * this.S); this.vh = Math.round(H * this.S);
+      if (!this.fb) { this.fb = gl.createFramebuffer(); this.fbT = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, this.fbT); for (const [k, v] of [[gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE], [gl.TEXTURE_MIN_FILTER, gl.LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR]]) gl.texParameteri(gl.TEXTURE_2D, k, v); }
+      if (this.fbW !== this.vw || this.fbH !== this.vh) { this.fbW = this.vw; this.fbH = this.vh; gl.bindTexture(gl.TEXTURE_2D, this.fbT); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, this.vw, this.vh, 0, gl.RGBA, gl.UNSIGNED_BYTE, null); gl.bindFramebuffer(gl.FRAMEBUFFER, this.fb); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, this.fbT, 0); }
+      gl.bindFramebuffer(gl.FRAMEBUFFER, this.fb);
+    }
+    gl.viewport(0, 0, this.vw, this.vh); gl.disable(gl.SCISSOR_TEST); gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT); this.k = 0;
   }
   at(X, Y, K = 1) { this.X = X; this.Y = Y; this.K = K; }
   clip(x, y, w, h) { const gl = this.gl, s = this.S, K = this.K; x = x * K + this.X; y = y * K + this.Y; w *= K; h *= K; this.flush(); gl.enable(gl.SCISSOR_TEST); gl.scissor(Math.round(x * s), Math.round((this.H - y - h) * s), Math.round(w * s), Math.round(h * s)); }
@@ -758,8 +766,26 @@ class GbStage {
   small(x, y, w, a = 1, rot = 0, b = 1) { this.quad(x, y, w, w * GB_LANTERN.h, 0, 0, 252 / 512, this.smallV, a * b, a * b, a * b, a, rot); }
   glow(x, y, r, a) { this.quad(x, y, r * 2, r * 2, .502, .002, .998, .498, a, a, a, 0); }
   spark(x, y, r, a) { this.quad(x, y, r * 2, r * 2, .502, .627, .748, .873, a, a, a, 0); }
-  flush() {
-    if (!this.k) return; const gl = this.gl, P = this.pSprite; gl.useProgram(P.p); gl.uniform2f(P.u.R, this.W, this.H); gl.uniform1i(P.u.T, 0); gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, this.atlas);
+  // begin(…, soft) 다음에: 여기부터는 화면에 바로 그림. rects: [{ r:[x,y,w,h], sky:[x,y,w,h], a }] 밤하늘 위에 풍등 그림을 합쳐 한 번에 그림
+  compose(scale, base, skyT, rects) {
+    this.noClip(); const gl = this.gl; gl.bindFramebuffer(gl.FRAMEBUFFER, null); this.S = scale; this.vw = this.c.width; this.vh = this.c.height; gl.viewport(0, 0, this.vw, this.vh); gl.clearColor(0, 0, 0, 1); gl.clear(gl.COLOR_BUFFER_BIT); this.at(0, 0);
+    const P = this.pSky || (this.pSky = this.prog('attribute vec2 p;uniform vec2 R;uniform vec4 B;uniform vec4 K;varying vec2 v;varying vec2 q;void main(){vec2 d=B.xy+p*B.zw;v=(d-K.xy)/K.zw;q=vec2(d.x/R.x,1.-d.y/R.y);gl_Position=vec4(q*2.-1.,0.,1.);}',
+      'varying vec2 v;varying vec2 q;uniform sampler2D T;uniform sampler2D U;uniform vec3 C;uniform float A;void main(){vec3 s=texture2D(T,v).rgb;vec4 g=texture2D(U,q);gl_FragColor=vec4(mix(C,C+s-C*s,A)*(1.-g.a)+g.rgb,1.);}', ['p']));
+    gl.useProgram(P.p); gl.uniform2f(P.u.R, this.W, this.H); gl.uniform3f(P.u.C, ...base); gl.uniform1i(P.u.T, 0); gl.uniform1i(P.u.U, 1); gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, this.fbT); gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, skyT);
+    gl.bindBuffer(gl.ARRAY_BUFFER, this.bUnit); gl.enableVertexAttribArray(0); gl.disableVertexAttribArray(1); gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
+    for (const o of rects) { gl.uniform4f(P.u.B, ...o.r); gl.uniform4f(P.u.K, ...o.sky); gl.uniform1f(P.u.A, o.a); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4); }
+    gl.bindTexture(gl.TEXTURE_2D, null); gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, null); gl.activeTexture(gl.TEXTURE0);
+  }
+  sprite(t, x, y, w, h, a = 1) { this.flush(); this.quad(x + w / 2, y + h / 2, w, h, 0, 0, 1, 1, a, a, a, a); this.flush(t); } // 미리 그려 둔 그림(글·QR·로고) 한 장
+  // 금빛 글자를 훑는 빛: 글자 그림(t)의 모양대로만 보임. pos는 CSS background-position(%)과 같은 값
+  sheen(t, x, y, w, h, pos, a) {
+    this.flush(); const gl = this.gl, P = this.pSheen || (this.pSheen = this.prog('attribute vec2 p;uniform vec2 R;uniform vec4 B;varying vec2 v;void main(){v=p;vec2 d=B.xy+p*B.zw;gl_Position=vec4(d.x/R.x*2.-1.,1.-d.y/R.y*2.,0.,1.);}',
+      'varying vec2 v;uniform sampler2D T;uniform vec2 D;uniform float O;uniform float A;void main(){float W=D.x,H=D.y;float L=3.*W*.9848+H*.1736;float t=((v.x*W+2.*W*O-1.5*W)*.9848+(v.y-.5)*H*.1736)/L;float a=texture2D(T,v).a*.85*max(0.,1.-abs(t)/.08)*A;gl_FragColor=vec4(vec3(1.,.98,.922)*a,a);}', ['p']));
+    gl.useProgram(P.p); gl.uniform2f(P.u.R, this.W, this.H); gl.uniform4f(P.u.B, x, y, w, h); gl.uniform2f(P.u.D, w, h); gl.uniform1f(P.u.O, pos / 100); gl.uniform1f(P.u.A, a); gl.uniform1i(P.u.T, 0); gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, t);
+    gl.bindBuffer(gl.ARRAY_BUFFER, this.bUnit); gl.enableVertexAttribArray(0); gl.disableVertexAttribArray(1); gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+  }
+  flush(tex = this.atlas) {
+    if (!this.k) return; const gl = this.gl, P = this.pSprite; gl.useProgram(P.p); gl.uniform2f(P.u.R, this.W, this.H); gl.uniform1i(P.u.T, 0); gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, tex);
     gl.bindBuffer(gl.ARRAY_BUFFER, this.bDyn); gl.bufferData(gl.ARRAY_BUFFER, this.data.subarray(0, this.k), gl.DYNAMIC_DRAW);
     for (let i = 0; i < 3; i++) gl.enableVertexAttribArray(i);
     gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 32, 0); gl.vertexAttribPointer(1, 2, gl.FLOAT, false, 32, 8); gl.vertexAttribPointer(2, 4, gl.FLOAT, false, 32, 16);
@@ -770,7 +796,7 @@ class GbStage {
     gl.useProgram(P.p); gl.uniform1i(P.u.T, 0); gl.uniform1i(P.u.U, 1); gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, this.t_hazeA); gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, this.t_hazeB);
     gl.uniform2f(P.u.S, .34, .6); gl.uniform4f(P.u.O, .25 + .2 * Math.sin(t * .043 + x), .18 + .14 * Math.cos(t * .031), .28 - .2 * Math.sin(t * .037 + 1.3), .22 - .16 * Math.cos(t * .027 + x)); gl.uniform1f(P.u.A, a);
     gl.bindBuffer(gl.ARRAY_BUFFER, this.bUnit); gl.enableVertexAttribArray(0); gl.disableVertexAttribArray(1); gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
-    gl.viewport(0, 0, this.c.width, this.c.height); this.noClip();
+    gl.viewport(0, 0, this.vw, this.vh); this.noClip();
   }
   // 큰 풍등 하나. front: GbFront(없으면 빈 풍등), lit 0~1, from/morph: 촬영 화면의 네모(from=[x,y,w,h])에서 풍등 앞면으로 변해 가는 정도
   lantern({ x, y, w, rot = 0, lit = 1, flick = 1, alpha = 1, body = 1, front = null, from = null, morph = 1, glow = 1 }) {

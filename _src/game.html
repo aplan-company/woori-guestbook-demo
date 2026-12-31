@@ -83,6 +83,7 @@
   /* 현장에서 벽 아래쪽이 앞 구조물에 가려져서(12/30 사진) 슬로건과 로고를 180px 올림. 풍등 자리도 LK로 그만큼 위로 */
   .fcd .foot { height:600px; background:linear-gradient(rgba(14,9,5,0), rgba(14,9,5,.8) 38%, rgba(14,9,5,.86) 75%, rgba(14,9,5,.7)); } .fcd .foot img { bottom:238px; }
   .fcMask { position:absolute; left:0; top:0; }
+  #dom { position:absolute; inset:0; opacity:0; } /* 캔버스 한 장 모드: 글·QR의 자리와 움직임만 여기서 정하고, 보이는 그림은 전부 캔버스에 그림 */
   #hud { position:fixed; left:10px; bottom:8px; color:#ffd88a; font:12px/1.4 monospace; background:#000a; padding:6px 10px; display:none; white-space:pre; z-index:9; }
 </style>
 </head>
@@ -147,9 +148,11 @@ const LS_KEY = 'woori-gb-lights';
 let lights = +(localStorage.getItem(LS_KEY) || 0); // 누적 송출 수
 let cfg = { ...DEFAULT_CONFIG };
 
+// 외벽 전체 화면은 밤하늘·풍등·글·QR·로고·가림막을 모두 캔버스 한 장에 그림. 여러 층을 따로 얹으면 OBS로 내보낼 때 일부 층이 한순간 빠져 깜빡임. 주소에 &dom 을 붙이면 예전처럼 따로 얹음
+const ONE = FACADE && !QS.has('dom'), layer = ONE ? document.createElement('div') : stage; if (ONE) { layer.id = 'dom'; stage.append(layer); }
 // ===== 화면 구성: 밤하늘(.bg) → 풍등 그래픽(캔버스 한 장) → 글·QR·로고(.panel) =====
-const bgs = SIDES.map((side, i) => { const b = document.createElement('div'); b.className = FACADE ? 'bg fcd' : 'bg'; b.style.cssText = `left:${WALLS[i][0]}px;top:${WALLS[i][1]}px;width:${WALLS[i][2]}px;height:${WALLS[i][3]}px`; stage.append(b); return b; });
-if (FACADE) { const b = document.createElement('div'); b.className = 'bg busy fcd'; b.style.cssText = `left:${MID[0]}px;top:0;width:${MID[2]}px;height:${MID[3]}px`; stage.append(b); }
+const bgs = SIDES.map((side, i) => { const b = document.createElement('div'); b.className = FACADE ? 'bg fcd' : 'bg'; b.style.cssText = `left:${WALLS[i][0]}px;top:${WALLS[i][1]}px;width:${WALLS[i][2]}px;height:${WALLS[i][3]}px`; layer.append(b); return b; });
+if (FACADE) { const b = document.createElement('div'); b.className = 'bg busy fcd'; b.style.cssText = `left:${MID[0]}px;top:0;width:${MID[2]}px;height:${MID[3]}px`; layer.append(b); bgs.mid = b; }
 const glc = document.createElement('canvas'); glc.id = 'gl'; stage.append(glc);
 const panels = SIDES.map((side, idx) => {
   const el = document.createElement('div'); el.className = 'panel'; el.style.cssText = `left:${WALLS[idx][0]}px;top:${WALLS[idx][1]}px;width:${PANEL_W}px;height:${WALL_H[idx]}px;transform-origin:0 0;transform:scale(${WALL_K[idx]})`; el.classList.toggle('fcd', FACADE);
@@ -173,7 +176,7 @@ const panels = SIDES.map((side, idx) => {
     <div class="date" style="--n:2"></div><div class="rule" style="--n:2"></div>
     <div class="left1" style="--n:3">2027년까지</div><div class="left2" style="--n:3">-</div><div class="left3" style="--n:4"></div>
   </div>`;
-  stage.append(el);
+  layer.append(el);
   // real: 실제 풍등, test: 검수 콘솔 「테스트 풍등」. main은 가운데 큰 풍등, 나머지는 벽 곳곳에 자리 잡은 풍등
   return { side, idx, el, bg: bgs[idx], real: { list: [], main: null }, test: { list: [], main: null }, loading: false, calm: 1, qrA: 0, emptyT: 0, testT: 0, testN: idx * 3 };
 });
@@ -186,7 +189,7 @@ if (FACADE) {
   el.innerHTML = `${band('v1', 774, 295, tpl('sac', 1335, 821, 1158, 198))}${band('v1', 1302, 259, tpl('adieu', 1597, 1318, 632, 227))}${band('v1', 1816, 277, tpl('2026', 1657, 1834, 512, 242))}
   ${band('v2', 774, 295, gold('adieu', 725, 235))}${band('v2', 1302, 259, gold('y2026', 603, 220))}${band('v2', 1816, 277, `<div class="q">${QR}</div><div class="q">${QR}</div><div class="say">QR을 찍고 새해 소망을 띄우세요.</div>`)}
   <svg class="fcMask" width="3840" height="2400" viewBox="0 0 3840 2400"><path fill="#000" fill-rule="evenodd" d="M-9-9H3849V2409H-9Z${HOLES.map(([x, y, w, h]) => `M${x} ${y}h${w}v${h}h${-w}Z`).join('')}M1258 774A656.5 698 0 0 1 2571 774H2332A417.5 478 0 0 0 1497 774Z"/></svg>`;
-  stage.append(...el.children);
+  layer.append(...el.children);
 }
 // ===== 대기 화면 =====
 // QR 참여 안내가 나오는 벽은 검수 콘솔 「벽마다 나올 화면」에서 정함. 그 밖에는 제목과 시계가 번갈아 나옴
@@ -329,7 +332,7 @@ const MAIN = [540, 820 * LK, 640 * LS];
 const DEPTH = [345, 300, 250, 212, 182, 160, 142, 130, 122].map(w => w * LS); // 자리 잡은 풍등의 너비: 최근에 온 것부터
 const NEAR_W = 492 * LS, NEAR_MIN = 4, NEAR_TURNS = 4;            // 아주 가까운 풍등: 4개 이상 떠 있을 때 하나, 새 풍등 4번이 지나면 교대
 const HOMES = [[540, 745], [185, 935], [895, 560], [540, 365], [885, 1000], [190, 550], [180, 175], [900, 185], [330, 1290], [700, 1280]].map(([x, y]) => [x, y * LK]); // 처음 자리 후보
-const glStage = new GbStage(glc, !FACADE); // 외벽 전체 화면은 넓어서 가장자리 다듬기를 끔 (그림이 이미 부드러움)
+const glStage = new GbStage(glc, !FACADE, !ONE); // 외벽 전체 화면은 넓어서 가장자리 다듬기를 끔 (그림이 이미 부드러움)
 const cleanMsg = (it) => String(it.message || '');
 function makeLantern(it, src, isPhoto) {
   const e = { id: it.id, it, src, isPhoto, test: !!it.test, front: new GbFront(768, cleanMsg(it)), start: performance.now(), mainT: performance.now(), seq: 0, s: null, near: false, nearN: 0, fade: false, done: false, remote: false, gone: 0,
@@ -484,7 +487,8 @@ function draw(ms) {
   const dt = Math.min(.05, Math.max(0, (ms - lastT) / 1000)), t = ms / 1000; lastT = ms; frameN++;
   if (evDraw(ms)) return; // 행사 영상이 화면을 다 덮은 동안에는 풍등을 그리지 않음
   if (!glStage.ok || !glStage.atlas) return;
-  const G = glStage, W = PANEL_W; G.begin(STAGE_W, STAGE_H, gbClamp(viewScale * (devicePixelRatio || 1), .3, FACADE ? GL_MAX : 1));
+  const G = glStage, W = PANEL_W; const full = gbClamp(viewScale * (devicePixelRatio || 1), .3, 1);
+  if (ONE) G.begin(STAGE_W, STAGE_H, full, GL_MAX); else G.begin(STAGE_W, STAGE_H, FACADE ? Math.min(full, GL_MAX) : full);
   G.at(0, 0); if (FACADE) drawMid(G, t, dt);
   for (const p of panels) {
     const lane = testOn ? p.test : p.real, busy = lane.list.some(e => !e.done), D = deco[p.idx], k = Math.min(1, dt * .8), H = WALL_H[p.idx], here = () => G.at(WALLS[p.idx][0], WALLS[p.idx][1], WALL_K[p.idx]);
@@ -502,7 +506,70 @@ function draw(ms) {
     drawTrail(G, p.idx, t, dt);
     G.noClip();
   }
-  G.flush();
+  G.flush(); if (ONE) drawOver(G, full);
+}
+// ===== 캔버스 한 장 모드 (ONE) =====
+// 글·QR·로고 덩어리마다 그림(스프라이트)을 한 번만 만들어 두고, 매 프레임 #dom의 투명도·자리대로 캔버스에 그림. 글자가 바뀐 덩어리만 다시 만듦 (시계 등)
+const over = []; let skyT = null, maskT = null, overS = 0;
+const pxs = v => parseFloat(v) || 0;
+async function overLoad() {
+  try {
+    await Promise.all([...['700 40px Wooridaum', '400 40px Wooridaum', '40px DMSerif'].map(f => document.fonts.load(f, '새해 2027 SAC').catch(() => {})), ...[...layer.querySelectorAll('img')].map(i => i.decode().catch(() => {}))]);
+    const art = new Map(); await Promise.all([...new Set([...layer.querySelectorAll('.fc i, .fc b')].map(e => e.style.getPropertyValue('--u')))].map(async u => art.set(u, await gbImg(u.trim().slice(4, -1).replace(/["']/g, '')))));
+    const sky = await gbImg('assets/lantern/sky.webp'); if (sky) skyT = glStage.tex(sky, true);
+    if (!skyT || [...art.values()].some(i => !i)) throw new Error('그림을 받지 못함');
+    for (const p of panels) for (const el of p.el.querySelectorAll('.foot, .slogan, .scene > *, .clk i')) over.push({ el, K: WALL_K[p.idx], wall: p.idx, chain: chainOf(el), art });
+    for (const el of layer.querySelectorAll('.fc')) { over.push({ el, K: 1, wall: -1, chain: [el], art }); for (const b of el.querySelectorAll('b')) over.push({ el: b, K: 1, wall: -1, chain: [el], art, sheen: true }); }
+  } catch (e) { lastErr = '글 그림 준비 실패: ' + e.message; setTimeout(() => location.reload(), 10000); }
+}
+function chainOf(el) { const c = []; for (let e = el; e && !e.classList.contains('panel'); e = e.parentElement) c.push(e); return c; } // 투명도가 곱해지는 위쪽 덩어리들
+// 지금 화면에 놓인 자리를 도면 좌표로 (움직이는 중이면 그만큼 뺌)
+const offY = u => u.chain.reduce((s, e) => { if (!e.parentElement.classList.contains('scene')) return s; const m = getComputedStyle(e).transform; return m === 'none' ? s : s + new DOMMatrix(m).f * u.K; }, 0);
+function overTex(u, c) { const gl = glStage.gl; gl.activeTexture(gl.TEXTURE0); if (u.t) glStage.upload(u.t, c); else u.t = glStage.tex(c, false); }
+function overPaint(u, S) {
+  const o = stage.getBoundingClientRect(), vs = viewScale, dy = offY(u), at = r => [(r.left - o.left) / vs, (r.top - o.top) / vs - dy, r.width / vs, r.height / vs], R = at(u.el.getBoundingClientRect()), Q = S * u.K; // Q: CSS 1px이 그림에서 몇 픽셀인지
+  if (u.sheen) { const c = document.createElement('canvas'), i = u.art.get(u.el.style.getPropertyValue('--u')); c.width = Math.round(R[2] * S); c.height = Math.round(R[3] * S); c.getContext('2d').drawImage(i, 0, 0, c.width, c.height); u.box = R; overTex(u, c); return; }
+  const pad = 100, x0 = Math.floor((R[0] - pad) * S), y0 = Math.floor((R[1] - pad) * S), w = Math.ceil((R[2] + pad * 2) * S) + 1, h = Math.ceil((R[3] + pad * 2) * S) + 1;
+  const mk = () => { const c = document.createElement('canvas'); c.width = w; c.height = h; return c; }, c = mk(), g = c.getContext('2d'); g.imageSmoothingQuality = 'high';
+  const loc = r => { const b = at(r); return [b[0] * S - x0, b[1] * S - y0, b[2] * S, b[3] * S]; };
+  const shadows = s => s === 'none' ? [] : s.split(/,(?![^(]*\))/).map(q => { const n = q.replace(/rgba?\([^)]*\)/, '').trim().split(/\s+/).map(pxs); return [q.match(/rgba?\([^)]*\)/)[0], n[2]]; });
+  const cast = (src, list) => { for (const [col, b] of list) { g.save(); g.shadowColor = col; g.shadowBlur = b * Q; g.shadowOffsetX = 20000; g.drawImage(src, -20000, 0); g.restore(); } };
+  const grad = (s, x, y, W, H, flip) => { const hz = /90deg/.test(s), q = hz ? g.createLinearGradient(flip ? x + W : x, 0, flip ? x : x + W, 0) : g.createLinearGradient(0, y, 0, y + H), st = [...s.matchAll(/(rgba?\([^)]*\))\s*([\d.]+%)?/g)]; st.forEach((m, i) => q.addColorStop(m[2] ? pxs(m[2]) / 100 : i / (st.length - 1), m[1])); return q; };
+  const box = el => {
+    const s = getComputedStyle(el), [x, y, W, H] = loc(el.getBoundingClientRect()), art = u.art.get(el.style.getPropertyValue('--u'));
+    if (art) { const b = mk(); b.getContext('2d').drawImage(art, x, y, W, H); const f = s.filter.match(/drop-shadow\((rgba?\([^)]*\)) \S+ \S+ (\S+)\)/); if (f) cast(b, [[f[1], pxs(f[2])]]); g.drawImage(b, 0, 0); return; }
+    if (el.tagName === 'IMG') { g.drawImage(el, x, y, W, H); return; }
+    if (el.tagName === 'svg') { const v = el.viewBox.baseVal; g.save(); g.translate(x, y); g.scale(W / v.width, H / v.height); el.querySelectorAll('path').forEach(p => { g.fillStyle = getComputedStyle(p).fill; g.fill(new Path2D(p.getAttribute('d'))); }); g.restore(); return; }
+    const bw = pxs(s.borderTopWidth) * Q, rad = s.borderTopLeftRadius.endsWith('%') ? W / 2 : pxs(s.borderTopLeftRadius) * Q, solid = s.backgroundColor !== 'rgba(0, 0, 0, 0)', flip = s.transform.startsWith('matrix(-1');
+    const rr = (q, i) => { q.beginPath(); q.roundRect(x + i, y + i, W - i * 2, H - i * 2, Math.max(0, rad - i)); };
+    if (s.boxShadow !== 'none') { const b = mk(), q = b.getContext('2d'); rr(q, 0); q.fill(); cast(b, shadows(s.boxShadow)); }
+    if (solid) { g.fillStyle = s.backgroundColor; rr(g, 0); g.fill(); } else if (s.backgroundImage.startsWith('linear')) { g.fillStyle = grad(s.backgroundImage, x, y, W, H, flip); g.fillRect(x, y, W, H); }
+    if (bw) { g.strokeStyle = s.borderTopColor; g.lineWidth = bw; rr(g, bw / 2); g.stroke(); }
+    const a = getComputedStyle(el, '::after'); if (a.content !== 'none' && a.content !== 'normal') { const W2 = pxs(a.width) * Q, H2 = pxs(a.height) * Q; g.save(); if (flip) { g.translate(x * 2 + W, 0); g.scale(-1, 1); } g.translate(x + W - pxs(a.right) * Q - W2 / 2, y + pxs(a.top) * Q + H2 / 2); const m = new DOMMatrix(a.transform); g.transform(m.a, m.b, m.c, m.d, 0, 0); g.fillStyle = a.backgroundColor; g.fillRect(-W2 / 2, -H2 / 2, W2, H2); g.restore(); }
+  };
+  const text = n => { // 글자마다 브라우저가 정한 자리를 그대로 읽어서 그림
+    const s = getComputedStyle(n.parentElement), sz = pxs(s.fontSize), sh = shadows(s.textShadow), b = sh.length ? mk() : c, q = sh.length ? b.getContext('2d') : g, r = document.createRange(), f = k => `${s.fontWeight} ${k}px ${s.fontFamily}`;
+    q.font = f(sz); const asc = Math.round(q.measureText('가').fontBoundingBoxAscent); q.font = f(sz * Q); q.fillStyle = s.color; q.textBaseline = 'alphabetic'; q.fontKerning = 'none';
+    for (let i = 0; i < n.data.length; i++) { if (!n.data[i].trim()) continue; r.setStart(n, i); r.setEnd(n, i + 1); const e = r.getClientRects()[0]; if (!e) continue; const [x, y] = loc(e); q.fillText(n.data[i], x, y + asc * Q); }
+    if (sh.length) { cast(b, sh); g.drawImage(b, 0, 0); }
+  };
+  const walk = el => { if (el !== u.el && over.some(o => o.el === el)) return; box(el); if (el.tagName !== 'svg') for (const n of el.childNodes) if (n.nodeType === 1) walk(n); else if (n.nodeType === 3 && n.data.trim()) text(n); };
+  walk(u.el); u.box = [x0 / S, y0 / S, w / S, h / S]; overTex(u, c);
+}
+function drawOver(G, S) {
+  if (overS !== S) { overS = S; for (const u of over) u.sig = null; // 화면 크기가 바뀌면 모두 다시 만듦
+    const c = document.createElement('canvas'), x0 = MID[0] - 12, w = MID[2] + 24; c.width = Math.round(w * S); c.height = Math.round(STAGE_H * S); const g = c.getContext('2d'); g.scale(S, S); g.translate(-x0, 0); g.fill(new Path2D(layer.querySelector('.fcMask path').getAttribute('d')), 'evenodd'); g.globalCompositeOperation = 'source-over';
+    G.gl.activeTexture(G.gl.TEXTURE0); if (maskT) G.upload(maskT, c); else maskT = G.tex(c, false); maskT.box = [x0, 0, w, STAGE_H]; }
+  const op = new Map(), alpha = u => u.chain.reduce((a, e) => { if (a < .004) return 0; if (!op.has(e)) op.set(e, +getComputedStyle(e).opacity); return a * op.get(e); }, 1), sky = (b, r) => ({ r, sky: [r[0] - r[2] * .08, r[1] - r[3] * .02, r[2] * 1.16, r[3] * 1.5], a: +getComputedStyle(b, '::before').opacity });
+  const live = over.map(u => [u, alpha(u)]).filter(([, a]) => a >= .004); let made = 0;
+  for (const u of over) { const s = u.el.textContent; if (u.sig === s) continue; if (made >= 2 && !live.some(([v]) => v === u)) continue; overPaint(u, S); u.sig = s; made++; } // 안 보이는 덩어리는 한 프레임에 두 개까지만 미리 만듦
+  G.compose(S, [26 / 255, 17 / 255, 10 / 255], skyT, [...panels.map(p => sky(p.bg, WALLS[p.idx])), sky(bgs.mid, MID)]);
+  let wall = null;
+  for (const [u, a] of live) {
+    if (u.wall !== wall) { wall = u.wall; G.clip(...(wall < 0 ? MID : WALLS[wall])); }
+    const [x, y, w, h] = u.box; if (u.sheen) { const q = u.el.x; if (q !== undefined && q < 130 && q > -30) G.sheen(u.t, x, y, w, h, q, a); } else G.sprite(u.t, x, Math.round((y + offY(u)) * S) / S, w, h, a);
+  }
+  G.noClip(); G.sprite(maskT, ...maskT.box); G.flush();
 }
 function drawTrail(G, wall, t, dt) {
   for (let i = trail.length - 1; i >= 0; i--) { const s = trail[i]; if (s.wall !== wall) continue; s.l -= dt / s.d; if (s.l <= 0) { trail.splice(i, 1); continue; } s.vy += (s.ay - s.vy) * dt * .8; s.vx += Math.sin(t * 2 + s.p) * 30 * dt; s.x += s.vx * dt; s.y += s.vy * dt; G.spark(s.x, s.y, s.r, Math.sin(Math.min(1, (1 - s.l) * 6) * 1.57) * s.l); }
@@ -725,7 +792,7 @@ function applyReview(c) {
 }
 evLoad(); if (PREVIEW) setInterval(evLoadPv, 5000);
 tickClock(); setInterval(tickClock, 500); setInterval(syncScene, 500);
-glStage.load(true).then(s => { // 그래픽 재료를 못 받았으면(네트워크 등) 잠시 뒤 다시 시도
+glStage.load(true).then(async s => { if (ONE && s.ok) await overLoad(); // 그래픽 재료를 못 받았으면(네트워크 등) 잠시 뒤 다시 시도
   if (!s.ok) { lastErr = '풍등 그래픽을 불러오지 못했어요'; setTimeout(() => location.reload(), 10000); return; }
   requestAnimationFrame(draw); schedule(); if (PREVIEW) previewPoll();
 });
