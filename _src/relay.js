@@ -105,7 +105,7 @@ function supabaseRelay(url, key, staffKey) {
     // 운영 설정 (capture_mode: both | photo)
     async getConfig() {
       const { data, error } = await sb.from('app_config').select('k,v');
-      if (error) return { ...DEFAULT_CONFIG };
+      if (error) fail(error); // 잠깐 끊겼을 때 기본값을 돌려주면 외벽이 「10초」로 알고 떠 있던 풍등을 모두 내렸음 → 실패로 알리고 쓰던 설정을 그대로 유지
       return Object.assign({ ...DEFAULT_CONFIG }, Object.fromEntries(data.map(r => [r.k, r.v])));
     },
     async setConfig(k, v) {
@@ -115,7 +115,7 @@ function supabaseRelay(url, key, staffKey) {
     },
     subscribeConfig(cb) {
       sb.channel('config-' + Math.random().toString(36).slice(2))
-        .on('postgres_changes', { event: '*', schema: 'public', table: 'app_config' }, () => this.getConfig().then(cb))
+        .on('postgres_changes', { event: '*', schema: 'public', table: 'app_config' }, () => this.getConfig().then(cb).catch(() => {}))
         .subscribe();
       return true;
     },
