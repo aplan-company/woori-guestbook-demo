@@ -106,7 +106,7 @@
     <span class="mode" id="qrHint"></span>
   </div>
   <div class="hrow">
-    <div class="seg" id="multiSeg" title="벽 한 면에 함께 떠 있는 풍등 수예요 (가운데 큰 풍등 1개 포함, 최대 10개). 넘으면 오래된 풍등부터 사라져요. 자동은 대기 인원에 따라 1~10개로 조절해요"><span>벽마다 함께 띄우기</span><button data-step="-1" aria-label="하나 줄이기">−</button><b id="multiN" class="mn">10</b><button data-step="1" aria-label="하나 늘리기">＋</button><button data-v="auto">자동</button></div>
+    <div class="seg" id="multiSeg" title="벽 한 면에 함께 떠 있는 풍등 수예요 (가운데 큰 풍등 1개 포함, 최대 10개). 시간이 지나도 내려가지 않고, 꽉 찬 뒤 새 풍등이 오면 먼저 올라온 풍등부터 하나씩 위로 날아가요. 자동은 최대 10개예요"><span>벽마다 함께 띄우기</span><button data-step="-1" aria-label="하나 줄이기">−</button><b id="multiN" class="mn">10</b><button data-step="1" aria-label="하나 늘리기">＋</button><button data-v="auto">자동</button></div>
     <button class="mswitch" id="testBtn" title="실제 참여자 없이 외벽 연출을 확인해요. 켜면 TEST 풍등이 차례로 떠오르고, 끄면 바로 사라져요 (서버 기록·파기와 무관)"><span>테스트 풍등</span><span class="tg"></span></button>
     <button class="mswitch" id="pvswitch" title="외벽 송출 화면이 지금 어떻게 보이는지 작은 창으로 확인해요. 보기 전용이라 송출에는 영향이 없어요"><span>외벽 미리보기</span><span class="tg"></span></button>
     <button class="mswitch rbtn" id="wreload" title="외벽 송출 화면(송출 PC)을 원격으로 새로고침합니다. 실수 방지를 위해 두 번 눌러야 실행돼요"><span>송출 화면 새로고침</span><span class="ic">⟳</span></button>
@@ -237,7 +237,7 @@ function supabaseRelay(url, key, staffKey) {
     // 운영 설정 (capture_mode: both | photo)
     async getConfig() {
       const { data, error } = await sb.from('app_config').select('k,v');
-      if (error) return { ...DEFAULT_CONFIG };
+      if (error) fail(error); // 잠깐 끊겼을 때 기본값을 돌려주면 외벽이 「10초」로 알고 떠 있던 풍등을 모두 내렸음 → 실패로 알리고 쓰던 설정을 그대로 유지
       return Object.assign({ ...DEFAULT_CONFIG }, Object.fromEntries(data.map(r => [r.k, r.v])));
     },
     async setConfig(k, v) {
@@ -247,7 +247,7 @@ function supabaseRelay(url, key, staffKey) {
     },
     subscribeConfig(cb) {
       sb.channel('config-' + Math.random().toString(36).slice(2))
-        .on('postgres_changes', { event: '*', schema: 'public', table: 'app_config' }, () => this.getConfig().then(cb))
+        .on('postgres_changes', { event: '*', schema: 'public', table: 'app_config' }, () => this.getConfig().then(cb).catch(() => {}))
         .subscribe();
       return true;
     },
@@ -349,7 +349,7 @@ function localRelay() {
   };
 }
 
-const GB_BUILD = '1229-2144'; // 빌드 버전 (build_repo.py가 '월일-시분'으로 채움) — 콘솔이 외벽 화면 버전과 비교
+const GB_BUILD = '1231-1848'; // 빌드 버전 (build_repo.py가 '월일-시분'으로 채움) — 콘솔이 외벽 화면 버전과 비교
 // 새 버전 자동 반영: 1분마다 이 페이지의 최신 파일을 캐시 없이 받아 버전이 바뀌었으면 새로고침 (외벽·콘솔 전용)
 // 외벽은 새로고침해도 떠 있던 메시지를 그대로 이어서 띄우므로 안전. 받아 둔 최신 파일이 브라우저 캐시를 갱신해서 새로고침하면 바로 새 버전
 function gbAutoUpdate(ms = 60000) {
@@ -612,7 +612,7 @@ function renderMulti(cfg) {
 async function setMulti(v) {
   if (v === multiV) return;
   try { await Relay.setConfig('wall_multi', v); renderMulti({ wall_multi: v });
-    toast(v === '1' ? '벽마다 하나씩만 띄워요' : v === 'auto' ? '대기 인원에 따라 벽마다 1~10개를 자동으로 함께 띄워요' : `벽마다 최대 ${v}개를 함께 띄워요`); }
+    toast(v === '1' ? '벽마다 하나씩만 띄워요' : v === 'auto' ? '벽마다 최대 10개까지 함께 띄워요' : `벽마다 최대 ${v}개를 함께 띄워요`); }
   catch (e) { toast('전환 실패: ' + e.message + (STAFF_KEY ? '' : ' (스태프 키 필요)')); }
 }
 document.querySelectorAll('#multiSeg > button[data-step]').forEach(b => b.onclick = () => {
@@ -624,14 +624,14 @@ document.querySelector('#multiSeg > button[data-v="auto"]').onclick = () => setM
 let qrV = '';
 function renderQr(c) {
   qrV = gbWallQr(c); document.querySelectorAll('#qrSeg button').forEach(b => b.classList.toggle('on', b.dataset.v === qrV));
-  document.getElementById('qrHint').textContent = c && c.intake === 'closed' && qrV !== 'off' ? '접수를 닫아서 QR 대신 제목과 시계가 나와요' : qrV === 'auto' ? '왼쪽 벽이 비면 QR, 풍등이 밀리면 양쪽 벽에 띄워요' : '';
+  document.getElementById('qrHint').textContent = c && c.intake === 'closed' ? (qrV === 'off' ? '접수를 닫아서 QR은 나오지 않아요' : '접수를 닫아서 QR 대신 제목과 시계가 나와요') : qrV === 'auto' ? '왼쪽 벽이 비면 QR, 풍등이 밀리면 양쪽 벽에 띄워요' : '';
 }
 document.querySelectorAll('#qrSeg button').forEach(b => b.onclick = async () => {
   const v = b.dataset.v; if (v === qrV) return;
   try { await Relay.setConfig('wall_qr', v); cfg.wall_qr = v; renderQr(cfg);
     const lamp = gbLampWall(cfg), rest = lamp ? [...airCards.values()].filter(a => a.it.side && a.it.side !== lamp) : [], other = lamp === 'L' ? '오른쪽' : '왼쪽';
-    toast(rest.some(a => pinIds.includes(a.it.id)) ? `${other} 벽에 고정된 풍등이 있어요. 고정을 풀거나 내리면 화면이 바뀌어요` : rest.length ? `${other} 벽은 떠 있는 풍등이 머무는 시간을 채우고 내려가면 바뀌어요`
-      : lamp ? `이제 풍등은 ${lamp === 'L' ? '왼쪽' : '오른쪽'} 벽에만 나와요` : v === 'off' ? '이제 풍등이 양쪽 벽에 나와요' : '왼쪽 벽이 비어 있을 때 QR 안내가 나와요'); }
+    toast(rest.some(a => pinIds.includes(a.it.id)) ? `${other} 벽에 고정된 풍등이 있어요. 고정을 풀거나 내리면 화면이 바뀌어요` : rest.length ? `${other} 벽에 떠 있던 풍등이 반대쪽으로 옮겨 간 뒤 바뀌어요`
+      : lamp ? `이제 풍등은 ${lamp === 'L' ? '왼쪽' : '오른쪽'} 벽에만 나와요` : v === 'off' ? '이제 풍등이 양쪽 벽에 나와요. 떠 있던 풍등도 나뉘고, QR은 가운데 맨 아래 띠에 나와요' : '왼쪽 벽이 비어 있을 때 QR 안내가 나와요'); }
   catch (e) { toast('전환 실패: ' + e.message); }
 });
 // ---- 접수 열기·닫기: 닫으면 폰에 마감 안내가 나오고, 이미 접수된 풍등은 그대로 검수·송출
@@ -681,7 +681,7 @@ async function setWallMode(v) {
 document.querySelectorAll('#modeSeg button').forEach(b => b.onclick = () => { if (b.dataset.v === 'lantern') setWallMode('lantern'); else if (!gbWallMode(cfg)) setWallMode('video:all'); });
 async function loadEvNames() { try { evNames = new Map((await GbVideos.list()).map(v => [v.id, v.name.replace(/\.\w+$/, '')])); } catch (e) {} renderWallMode(); }
 setTimeout(loadEvNames, 0); setInterval(loadEvNames, 10000);
-Relay.getConfig && Relay.getConfig().then(applyCfg);
+Relay.getConfig && Relay.getConfig().then(applyCfg).catch(() => {});
 Relay.subscribeConfig && Relay.subscribeConfig(applyCfg);
 setInterval(() => Relay.getConfig && Relay.getConfig().then(applyCfg).catch(() => {}), 15000);
 

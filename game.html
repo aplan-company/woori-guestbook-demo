@@ -68,19 +68,22 @@
   #evp button, #evp select { font:inherit; font-weight:700; color:var(--cream); background:rgba(255,206,130,.16); border:0; border-radius:10px; padding:8px 12px; cursor:pointer; } #evp option { color:#000; }
   #evp .add { background:linear-gradient(#ffd27a,#f6a93b); color:#2b1704; } #evp .ft { display:flex; gap:10px; margin-top:16px; align-items:center; } #evp .msg { flex:1; color:#ffb27a; } #evp label { white-space:nowrap; cursor:pointer; }
   /* 외벽 전체 화면(?facade): 가운데 띠 3개와 반원, 창문을 가리는 검은 마스크 */
-  @font-face { font-family:"DMSerif"; src:url(assets/facade/dmserif.woff2) format("woff2"); font-display:block; }
   .fc { position:absolute; left:1078px; width:1670px; }
-  .fc.top { top:774px; height:295px; text-align:center; font-family:"DMSerif",serif; color:#f7f5f2; line-height:1; white-space:nowrap; text-shadow:0 0 46px rgba(10,6,3,.95), 0 0 18px rgba(10,6,3,.8); }
-  .fc.top div { position:absolute; left:0; right:0; } .fc.top div:first-child { top:27px; font-size:121px; } .fc.top div + div { top:147px; font-size:131px; letter-spacing:.05em; text-indent:.05em; }
   .fc i, .fc b { position:absolute; left:50%; top:50%; transform:translate(-50%,-50%); background:var(--u) 50% 50%/100% 100% no-repeat; } .fc i { filter:drop-shadow(0 0 26px rgba(10,6,3,.9)); }
+  .fc .t { transform:none; }
   .fc b { -webkit-mask:var(--u) 50% 50%/100% 100% no-repeat; mask:var(--u) 50% 50%/100% 100% no-repeat; background:linear-gradient(100deg, transparent 42%, rgba(255,250,235,.85) 50%, transparent 58%) 130% 0/300% 100% no-repeat; } /* 글자를 훑는 빛: draw()에서 움직임 */
   /* 외벽 전체 화면은 넓어서 겹쳐 섞는 층과 늘 도는 CSS 움직임을 없앰 (OBS가 밀리면 화면이 깜빡이거나 찢어짐). 색은 그대로 */
   .fcd.bg::before { animation:none; mix-blend-mode:normal; background-color:#1a110a; background-blend-mode:screen; }
-  .fc u { position:absolute; top:127px; width:330px; height:4px; background:linear-gradient(90deg, transparent, #ffd98a); } .fc u::after { content:""; position:absolute; right:-14px; top:-7px; width:18px; height:18px; background:#ffe7b0; transform:rotate(45deg) skew(12deg,12deg); }
-  .fc u:first-child { left:98px; } .fc u + u { right:98px; transform:scaleX(-1); }
+  .fc { transition:opacity 1.2s, visibility 1.2s; } .fc.v2, .bothOn .fc.v1 { opacity:0; visibility:hidden; } .bothOn .fc.v2 { opacity:1; visibility:visible; } /* v1: 기본 문구, v2: 양쪽 벽 모두 풍등일 때 */
+  .fc .say { position:absolute; left:320px; right:320px; top:0; line-height:277px; text-align:center; white-space:nowrap; font-weight:700; font-size:69px; letter-spacing:-.02em; color:#fff3dc; text-shadow:0 0 40px rgba(10,6,3,.95), 0 0 14px rgba(10,6,3,.8); }
+  .fc .q { position:absolute; top:30px; width:217px; height:217px; box-sizing:border-box; padding:16px; border-radius:16px; background:#fff3dc; } .fc .q:first-child { left:81px; } .fc .q + .q { right:81px; }
+  .fc .q svg, .fc .q img { display:block; width:185px; height:185px; } .fc .q svg path { fill:#170d05; } /* 한 칸이 5픽셀로 딱 떨어지게 */
   /* 외벽 전체 화면의 벽은 1080×1920보다 짧아서 글과 QR을 위로 올림 */
-  .fcd .sc-qr { top:-185px; } .fcd .sc-title .pill { margin-top:340px; } .fcd .sc-clock .label { margin-top:350px; }
+  .fcd .sc-qr { top:-355px; } .fcd .sc-title .pill { margin-top:290px; } .fcd .sc-clock .label { margin-top:260px; }
+  /* 현장에서 벽 아래쪽이 앞 구조물에 가려져서(12/30 사진) 슬로건과 로고를 180px 올림. 풍등 자리도 LK로 그만큼 위로 */
+  .fcd .foot { height:600px; background:linear-gradient(rgba(14,9,5,0), rgba(14,9,5,.8) 38%, rgba(14,9,5,.86) 75%, rgba(14,9,5,.7)); } .fcd .foot img { bottom:238px; }
   .fcMask { position:absolute; left:0; top:0; }
+  #dom { position:absolute; inset:0; opacity:0; } /* 캔버스 한 장 모드: 글·QR의 자리와 움직임만 여기서 정하고, 보이는 그림은 전부 캔버스에 그림 */
   #hud { position:fixed; left:10px; bottom:8px; color:#ffd88a; font:12px/1.4 monospace; background:#000a; padding:6px 10px; display:none; white-space:pre; z-index:9; }
 </style>
 </head>
@@ -201,7 +204,7 @@ function supabaseRelay(url, key, staffKey) {
     // 운영 설정 (capture_mode: both | photo)
     async getConfig() {
       const { data, error } = await sb.from('app_config').select('k,v');
-      if (error) return { ...DEFAULT_CONFIG };
+      if (error) fail(error); // 잠깐 끊겼을 때 기본값을 돌려주면 외벽이 「10초」로 알고 떠 있던 풍등을 모두 내렸음 → 실패로 알리고 쓰던 설정을 그대로 유지
       return Object.assign({ ...DEFAULT_CONFIG }, Object.fromEntries(data.map(r => [r.k, r.v])));
     },
     async setConfig(k, v) {
@@ -211,7 +214,7 @@ function supabaseRelay(url, key, staffKey) {
     },
     subscribeConfig(cb) {
       sb.channel('config-' + Math.random().toString(36).slice(2))
-        .on('postgres_changes', { event: '*', schema: 'public', table: 'app_config' }, () => this.getConfig().then(cb))
+        .on('postgres_changes', { event: '*', schema: 'public', table: 'app_config' }, () => this.getConfig().then(cb).catch(() => {}))
         .subscribe();
       return true;
     },
@@ -313,7 +316,7 @@ function localRelay() {
   };
 }
 
-const GB_BUILD = '1229-2144'; // 빌드 버전 (build_repo.py가 '월일-시분'으로 채움) — 콘솔이 외벽 화면 버전과 비교
+const GB_BUILD = '1231-1848'; // 빌드 버전 (build_repo.py가 '월일-시분'으로 채움) — 콘솔이 외벽 화면 버전과 비교
 // 새 버전 자동 반영: 1분마다 이 페이지의 최신 파일을 캐시 없이 받아 버전이 바뀌었으면 새로고침 (외벽·콘솔 전용)
 // 외벽은 새로고침해도 떠 있던 메시지를 그대로 이어서 띄우므로 안전. 받아 둔 최신 파일이 브라우저 캐시를 갱신해서 새로고침하면 바로 새 버전
 function gbAutoUpdate(ms = 60000) {
@@ -450,15 +453,15 @@ class GbFront {
 
 class GbStage {
   // X·Y·K: 이제부터 그리는 것의 시작 자리와 크기 배율 (외벽 전체 화면에서 벽마다 자리와 크기가 다름). at()으로 바꿈
-  constructor(canvas, smooth = true) {
+  constructor(canvas, smooth = true, alpha = true) {
     this.c = canvas; this.at(0, 0); this.ok = false; this.textures = new Map();
-    const opt = { alpha: true, premultipliedAlpha: true, antialias: smooth, powerPreference: 'high-performance' };
+    const opt = { alpha, premultipliedAlpha: true, antialias: smooth, powerPreference: 'high-performance' };
     const gl = this.gl = canvas.getContext('webgl2', opt) || canvas.getContext('webgl', opt); if (!gl) return;
     this.gl2 = typeof WebGL2RenderingContext !== 'undefined' && gl instanceof WebGL2RenderingContext;
     gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA); // 미리 곱한 알파: a=0 이면 '빛 더하기', 아니면 보통 겹치기
     gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true);
     const sh = (t, s) => { const o = gl.createShader(t); gl.shaderSource(o, s); gl.compileShader(o); if (!gl.getShaderParameter(o, gl.COMPILE_STATUS)) console.error(gl.getShaderInfoLog(o)); return o; };
-    const prog = (vs, fs, attrs) => { const p = gl.createProgram(); gl.attachShader(p, sh(gl.VERTEX_SHADER, vs)); gl.attachShader(p, sh(gl.FRAGMENT_SHADER, 'precision mediump float;' + fs));
+    const prog = this.prog = (vs, fs, attrs) => { const p = gl.createProgram(); gl.attachShader(p, sh(gl.VERTEX_SHADER, vs)); gl.attachShader(p, sh(gl.FRAGMENT_SHADER, 'precision mediump float;' + fs));
       attrs.forEach((a, i) => gl.bindAttribLocation(p, i, a)); gl.linkProgram(p); if (!gl.getProgramParameter(p, gl.LINK_STATUS)) console.error(gl.getProgramInfoLog(p));
       const u = {}; for (let i = 0, n = gl.getProgramParameter(p, gl.ACTIVE_UNIFORMS); i < n; i++) { const k = gl.getActiveUniform(p, i).name; u[k] = gl.getUniformLocation(p, k); } return { p, u }; };
     this.pSprite = prog('attribute vec2 p;attribute vec2 t;attribute vec4 k;uniform vec2 R;varying vec2 v;varying vec4 c;void main(){v=t;c=k;gl_Position=vec4(p.x/R.x*2.-1.,1.-p.y/R.y*2.,0.,1.);}',
@@ -510,9 +513,17 @@ class GbStage {
   }
   upload(t, src) { const gl = this.gl; gl.bindTexture(gl.TEXTURE_2D, t); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, src); if (t.mip) gl.generateMipmap(gl.TEXTURE_2D); }
   free(front) { const t = this.textures.get(front); if (t) { this.gl.deleteTexture(t); this.textures.delete(front); } }
-  begin(W, H, scale = 1) {
+  // soft: 풍등 그림을 화면보다 작은 별도 그림에 그릴 때의 크기 배율. compose()에서 배경과 합쳐 화면에 그림 (없으면 화면에 바로 그림)
+  begin(W, H, scale = 1, soft = 0) {
     const gl = this.gl, cw = Math.round(W * scale), ch = Math.round(H * scale); if (this.c.width !== cw || this.c.height !== ch) { this.c.width = cw; this.c.height = ch; }
-    this.W = W; this.H = H; this.S = scale; gl.viewport(0, 0, cw, ch); gl.disable(gl.SCISSOR_TEST); gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT); this.k = 0;
+    this.W = W; this.H = H; this.S = scale; this.vw = cw; this.vh = ch;
+    if (soft) {
+      this.S = scale * soft; this.vw = Math.round(W * this.S); this.vh = Math.round(H * this.S);
+      if (!this.fb) { this.fb = gl.createFramebuffer(); this.fbT = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, this.fbT); for (const [k, v] of [[gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE], [gl.TEXTURE_MIN_FILTER, gl.LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR]]) gl.texParameteri(gl.TEXTURE_2D, k, v); }
+      if (this.fbW !== this.vw || this.fbH !== this.vh) { this.fbW = this.vw; this.fbH = this.vh; gl.bindTexture(gl.TEXTURE_2D, this.fbT); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, this.vw, this.vh, 0, gl.RGBA, gl.UNSIGNED_BYTE, null); gl.bindFramebuffer(gl.FRAMEBUFFER, this.fb); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, this.fbT, 0); }
+      gl.bindFramebuffer(gl.FRAMEBUFFER, this.fb);
+    }
+    gl.viewport(0, 0, this.vw, this.vh); gl.disable(gl.SCISSOR_TEST); gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT); this.k = 0;
   }
   at(X, Y, K = 1) { this.X = X; this.Y = Y; this.K = K; }
   clip(x, y, w, h) { const gl = this.gl, s = this.S, K = this.K; x = x * K + this.X; y = y * K + this.Y; w *= K; h *= K; this.flush(); gl.enable(gl.SCISSOR_TEST); gl.scissor(Math.round(x * s), Math.round((this.H - y - h) * s), Math.round(w * s), Math.round(h * s)); }
@@ -526,8 +537,26 @@ class GbStage {
   small(x, y, w, a = 1, rot = 0, b = 1) { this.quad(x, y, w, w * GB_LANTERN.h, 0, 0, 252 / 512, this.smallV, a * b, a * b, a * b, a, rot); }
   glow(x, y, r, a) { this.quad(x, y, r * 2, r * 2, .502, .002, .998, .498, a, a, a, 0); }
   spark(x, y, r, a) { this.quad(x, y, r * 2, r * 2, .502, .627, .748, .873, a, a, a, 0); }
-  flush() {
-    if (!this.k) return; const gl = this.gl, P = this.pSprite; gl.useProgram(P.p); gl.uniform2f(P.u.R, this.W, this.H); gl.uniform1i(P.u.T, 0); gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, this.atlas);
+  // begin(…, soft) 다음에: 여기부터는 화면에 바로 그림. rects: [{ r:[x,y,w,h], sky:[x,y,w,h], a }] 밤하늘 위에 풍등 그림을 합쳐 한 번에 그림
+  compose(scale, base, skyT, rects) {
+    this.noClip(); const gl = this.gl; gl.bindFramebuffer(gl.FRAMEBUFFER, null); this.S = scale; this.vw = this.c.width; this.vh = this.c.height; gl.viewport(0, 0, this.vw, this.vh); gl.clearColor(0, 0, 0, 1); gl.clear(gl.COLOR_BUFFER_BIT); this.at(0, 0);
+    const P = this.pSky || (this.pSky = this.prog('attribute vec2 p;uniform vec2 R;uniform vec4 B;uniform vec4 K;varying vec2 v;varying vec2 q;void main(){vec2 d=B.xy+p*B.zw;v=(d-K.xy)/K.zw;q=vec2(d.x/R.x,1.-d.y/R.y);gl_Position=vec4(q*2.-1.,0.,1.);}',
+      'varying vec2 v;varying vec2 q;uniform sampler2D T;uniform sampler2D U;uniform vec3 C;uniform float A;void main(){vec3 s=texture2D(T,v).rgb;vec4 g=texture2D(U,q);gl_FragColor=vec4(mix(C,C+s-C*s,A)*(1.-g.a)+g.rgb,1.);}', ['p']));
+    gl.useProgram(P.p); gl.uniform2f(P.u.R, this.W, this.H); gl.uniform3f(P.u.C, ...base); gl.uniform1i(P.u.T, 0); gl.uniform1i(P.u.U, 1); gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, this.fbT); gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, skyT);
+    gl.bindBuffer(gl.ARRAY_BUFFER, this.bUnit); gl.enableVertexAttribArray(0); gl.disableVertexAttribArray(1); gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
+    for (const o of rects) { gl.uniform4f(P.u.B, ...o.r); gl.uniform4f(P.u.K, ...o.sky); gl.uniform1f(P.u.A, o.a); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4); }
+    gl.bindTexture(gl.TEXTURE_2D, null); gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, null); gl.activeTexture(gl.TEXTURE0);
+  }
+  sprite(t, x, y, w, h, a = 1) { this.flush(); this.quad(x + w / 2, y + h / 2, w, h, 0, 0, 1, 1, a, a, a, a); this.flush(t); } // 미리 그려 둔 그림(글·QR·로고) 한 장
+  // 금빛 글자를 훑는 빛: 글자 그림(t)의 모양대로만 보임. pos는 CSS background-position(%)과 같은 값
+  sheen(t, x, y, w, h, pos, a) {
+    this.flush(); const gl = this.gl, P = this.pSheen || (this.pSheen = this.prog('attribute vec2 p;uniform vec2 R;uniform vec4 B;varying vec2 v;void main(){v=p;vec2 d=B.xy+p*B.zw;gl_Position=vec4(d.x/R.x*2.-1.,1.-d.y/R.y*2.,0.,1.);}',
+      'varying vec2 v;uniform sampler2D T;uniform vec2 D;uniform float O;uniform float A;void main(){float W=D.x,H=D.y;float L=3.*W*.9848+H*.1736;float t=((v.x*W+2.*W*O-1.5*W)*.9848+(v.y-.5)*H*.1736)/L;float a=texture2D(T,v).a*.85*max(0.,1.-abs(t)/.08)*A;gl_FragColor=vec4(vec3(1.,.98,.922)*a,a);}', ['p']));
+    gl.useProgram(P.p); gl.uniform2f(P.u.R, this.W, this.H); gl.uniform4f(P.u.B, x, y, w, h); gl.uniform2f(P.u.D, w, h); gl.uniform1f(P.u.O, pos / 100); gl.uniform1f(P.u.A, a); gl.uniform1i(P.u.T, 0); gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, t);
+    gl.bindBuffer(gl.ARRAY_BUFFER, this.bUnit); gl.enableVertexAttribArray(0); gl.disableVertexAttribArray(1); gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+  }
+  flush(tex = this.atlas) {
+    if (!this.k) return; const gl = this.gl, P = this.pSprite; gl.useProgram(P.p); gl.uniform2f(P.u.R, this.W, this.H); gl.uniform1i(P.u.T, 0); gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, tex);
     gl.bindBuffer(gl.ARRAY_BUFFER, this.bDyn); gl.bufferData(gl.ARRAY_BUFFER, this.data.subarray(0, this.k), gl.DYNAMIC_DRAW);
     for (let i = 0; i < 3; i++) gl.enableVertexAttribArray(i);
     gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 32, 0); gl.vertexAttribPointer(1, 2, gl.FLOAT, false, 32, 8); gl.vertexAttribPointer(2, 4, gl.FLOAT, false, 32, 16);
@@ -538,7 +567,7 @@ class GbStage {
     gl.useProgram(P.p); gl.uniform1i(P.u.T, 0); gl.uniform1i(P.u.U, 1); gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, this.t_hazeA); gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, this.t_hazeB);
     gl.uniform2f(P.u.S, .34, .6); gl.uniform4f(P.u.O, .25 + .2 * Math.sin(t * .043 + x), .18 + .14 * Math.cos(t * .031), .28 - .2 * Math.sin(t * .037 + 1.3), .22 - .16 * Math.cos(t * .027 + x)); gl.uniform1f(P.u.A, a);
     gl.bindBuffer(gl.ARRAY_BUFFER, this.bUnit); gl.enableVertexAttribArray(0); gl.disableVertexAttribArray(1); gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
-    gl.viewport(0, 0, this.c.width, this.c.height); this.noClip();
+    gl.viewport(0, 0, this.vw, this.vh); this.noClip();
   }
   // 큰 풍등 하나. front: GbFront(없으면 빈 풍등), lit 0~1, from/morph: 촬영 화면의 네모(from=[x,y,w,h])에서 풍등 앞면으로 변해 가는 정도
   lantern({ x, y, w, rot = 0, lit = 1, flick = 1, alpha = 1, body = 1, front = null, from = null, morph = 1, glow = 1 }) {
@@ -616,9 +645,11 @@ const LS_KEY = 'woori-gb-lights';
 let lights = +(localStorage.getItem(LS_KEY) || 0); // 누적 송출 수
 let cfg = { ...DEFAULT_CONFIG };
 
+// 외벽 전체 화면은 밤하늘·풍등·글·QR·로고·가림막을 모두 캔버스 한 장에 그림. 여러 층을 따로 얹으면 OBS로 내보낼 때 일부 층이 한순간 빠져 깜빡임. 주소에 &dom 을 붙이면 예전처럼 따로 얹음
+const ONE = FACADE && !QS.has('dom'), layer = ONE ? document.createElement('div') : stage; if (ONE) { layer.id = 'dom'; stage.append(layer); }
 // ===== 화면 구성: 밤하늘(.bg) → 풍등 그래픽(캔버스 한 장) → 글·QR·로고(.panel) =====
-const bgs = SIDES.map((side, i) => { const b = document.createElement('div'); b.className = FACADE ? 'bg fcd' : 'bg'; b.style.cssText = `left:${WALLS[i][0]}px;top:${WALLS[i][1]}px;width:${WALLS[i][2]}px;height:${WALLS[i][3]}px`; stage.append(b); return b; });
-if (FACADE) { const b = document.createElement('div'); b.className = 'bg busy fcd'; b.style.cssText = `left:${MID[0]}px;top:0;width:${MID[2]}px;height:${MID[3]}px`; stage.append(b); }
+const bgs = SIDES.map((side, i) => { const b = document.createElement('div'); b.className = FACADE ? 'bg fcd' : 'bg'; b.style.cssText = `left:${WALLS[i][0]}px;top:${WALLS[i][1]}px;width:${WALLS[i][2]}px;height:${WALLS[i][3]}px`; layer.append(b); return b; });
+if (FACADE) { const b = document.createElement('div'); b.className = 'bg busy fcd'; b.style.cssText = `left:${MID[0]}px;top:0;width:${MID[2]}px;height:${MID[3]}px`; layer.append(b); bgs.mid = b; }
 const glc = document.createElement('canvas'); glc.id = 'gl'; stage.append(glc);
 const panels = SIDES.map((side, idx) => {
   const el = document.createElement('div'); el.className = 'panel'; el.style.cssText = `left:${WALLS[idx][0]}px;top:${WALLS[idx][1]}px;width:${PANEL_W}px;height:${WALL_H[idx]}px;transform-origin:0 0;transform:scale(${WALL_K[idx]})`; el.classList.toggle('fcd', FACADE);
@@ -642,18 +673,20 @@ const panels = SIDES.map((side, idx) => {
     <div class="date" style="--n:2"></div><div class="rule" style="--n:2"></div>
     <div class="left1" style="--n:3">2027년까지</div><div class="left2" style="--n:3">-</div><div class="left3" style="--n:4"></div>
   </div>`;
-  stage.append(el);
+  layer.append(el);
   // real: 실제 풍등, test: 검수 콘솔 「테스트 풍등」. main은 가운데 큰 풍등, 나머지는 벽 곳곳에 자리 잡은 풍등
   return { side, idx, el, bg: bgs[idx], real: { list: [], main: null }, test: { list: [], main: null }, loading: false, calm: 1, qrA: 0, emptyT: 0, testT: 0, testN: idx * 3 };
 });
 
 if (FACADE) {
   const el = document.createElement('div');
-  el.innerHTML = `<div class="fc top"><div>SAC NEW YEAR’S EVE</div><div>CONCERT</div></div>
-  <div class="fc" style="top:1302px;height:259px"><u></u><u></u><i style="--u:url(assets/facade/adieu.webp);width:725px;height:235px"></i><b style="--u:url(assets/facade/adieu.webp);width:725px;height:235px"></b></div>
-  <div class="fc y" style="top:1816px;height:277px"><i style="--u:url(assets/facade/y2026.webp);width:672px;height:245px"></i><b style="--u:url(assets/facade/y2026.webp);width:672px;height:245px"></b></div>
+  const band = (v, y, h, html) => `<div class="fc ${v}" style="top:${y}px;height:${h}px">${html}</div>`, gold = (f, w, h) => ['i', 'b'].map(t => `<${t} style="--u:url(assets/facade/${f}.webp);width:${w}px;height:${h}px"></${t}>`).join('');
+  // 기본 문구 세 줄: 매드매퍼 기본 템플릿에서 딴 글자를 템플릿과 같은 자리(전체 화면 좌표)·같은 크기로 놓아 전환할 때 움직이지 않게 함
+  const tpl = (f, x, y, w, h) => (f === 'sac' ? ['i'] : ['i','b']).map(t => `<${t} class="t" style="--u:url(assets/facade/t_${f}.webp);left:${x - 1078}px;top:${y - (y < 1200 ? 774 : y < 1700 ? 1302 : 1816)}px;width:${w}px;height:${h}px"></${t}>`).join('');
+  el.innerHTML = `${band('v1', 774, 295, tpl('sac', 1335, 821, 1158, 198))}${band('v1', 1302, 259, tpl('adieu', 1597, 1318, 632, 227))}${band('v1', 1816, 277, tpl('2026', 1657, 1834, 512, 242))}
+  ${band('v2', 774, 295, gold('adieu', 725, 235))}${band('v2', 1302, 259, gold('y2026', 603, 220))}${band('v2', 1816, 277, `<div class="q">${QR}</div><div class="q">${QR}</div><div class="say">QR을 찍고 새해 소망을 띄우세요.</div>`)}
   <svg class="fcMask" width="3840" height="2400" viewBox="0 0 3840 2400"><path fill="#000" fill-rule="evenodd" d="M-9-9H3849V2409H-9Z${HOLES.map(([x, y, w, h]) => `M${x} ${y}h${w}v${h}h${-w}Z`).join('')}M1258 774A656.5 698 0 0 1 2571 774H2332A417.5 478 0 0 0 1497 774Z"/></svg>`;
-  stage.append(...el.children);
+  layer.append(...el.children);
 }
 // ===== 대기 화면 =====
 // QR 참여 안내가 나오는 벽은 검수 콘솔 「벽마다 나올 화면」에서 정함. 그 밖에는 제목과 시계가 번갈아 나옴
@@ -667,6 +700,8 @@ function syncScene() {
     p.el.querySelectorAll('.scene').forEach(x => x.classList.toggle('on', x.dataset.s === s));
     p.el.classList.toggle('qrOn', s === 'qr'); p.bg.classList.toggle('busy', busy);
   }
+  // 외벽 전체 화면: 양쪽 벽 모두 풍등이 나오는 동안에는 가운데 띠 문구를 Adieu · 2026 · QR 안내로 (자동일 때는 왼쪽 벽 QR이 내려간 동안)
+  if (FACADE) stage.classList.toggle('bothOn', cfg.intake !== 'closed' && !gbLampWall(cfg) && !panels.some(p => p.scene === 'qr'));
 }
 // 시계 · 남은 시간 (기본: 2027-01-01 00:00 KST, 테스트는 ?target=2026-11-18T16:00:00+09:00)
 const TARGET = new Date(QS.get('target') || '2027-01-01T00:00:00+09:00').getTime();
@@ -701,6 +736,7 @@ const loading = new Set();
 const fileFails = new Map(); // id → 파일 받기 실패 횟수
 let pendingList = [];      // 아직 검수 중인 항목 (미리 받기 대상)
 let paused = false, played = 0, lastErr = '';
+let cfgOk = false;         // 콘솔 설정을 한 번이라도 받았는지 (고정·최대 개수를 알기 전에는 띄우거나 내리지 않음)
 let reviewOff = false;     // 검수 OFF: 접수 즉시 송출 대기열로
 const autoOk = new Set();
 
@@ -708,6 +744,12 @@ let lastItems = new Map(); // 가장 최근에 받은 목록 (콘솔에서 벽�
 function reroute(it, side) { it.side = side; it.updatedAt = Date.now(); Relay.setStatus(it.id, 'approved', side).catch(() => {}); }
 const noLamp = (side) => { const w = gbLampWall(cfg); return !!w && side !== w; }; // 풍등을 띄우지 않는 벽인지
 let polling = false, pollAgain = false, lastPoll = 0, pollT = 0;
+const LS_ORD = 'woori-gb-order'; let ordWas = []; // 벽에 올라온 순서 (새로고침해도 먼저 올라온 풍등부터 내보내려고 이 PC에 적어 둠)
+try { ordWas = JSON.parse(localStorage.getItem(LS_ORD) || '[]'); } catch (e) {}
+const gone = new Map();  // 이 화면이 송출 완료로 내린 풍등 id → 서버에 다시 알린 시각 (네트워크가 끊겨 기록이 안 됐으면 다시 알림)
+const badAt = new Map(); // 파일을 열지 못한 풍등 id → {n 횟수, t 마지막 시각, ord}
+function markPlayed(id, side) { gone.set(id, Date.now()); Relay.setStatus(id, 'played', side).catch(() => {}); }
+const ordOf = (it) => { const i = ordWas.indexOf(it.id); return i < 0 ? 1e6 : i; };
 const RESUME_MAX = 12 * 3600 * 1000; // 송출 화면이 다시 켜질 때 이어서 띄울 '송출 중' 기록의 최대 나이 (그보다 오래된 건 지난 행사 기록)
 async function poll() {
   if (PREVIEW) return previewPoll();
@@ -724,16 +766,19 @@ async function poll() {
     // 이 화면이 막 켜졌을 때(새로고침·PC 재시작·「송출 화면 새로고침」) 이미 '송출 중'인 메시지는 그대로 다시 띄움 (절대 파기하지 않음)
     // 단, 오래전(RESUME_MAX 넘게) 송출 화면이 꺼지면서 남긴 기록만 송출 완료 처리 — 콘솔 「지금 외벽에」에 유령으로 남지 않게
     if (!poll.cleaned) { poll.cleaned = true;
-      const resume = items.filter(it => it.status === 'playing' && !onAir.has(it.id)).sort((a, b) => (a.updatedAt || a.createdAt) - (b.updatedAt || b.createdAt));
+      const resume = items.filter(it => it.status === 'playing' && !onAir.has(it.id)).sort((a, b) => ordOf(a) - ordOf(b) || (a.updatedAt || a.createdAt) - (b.updatedAt || b.createdAt)); // 올라온 순서 그대로
       for (const it of resume) {
         if (Date.now() - (it.updatedAt || it.createdAt || 0) > RESUME_MAX) { it.status = 'played'; Relay.setStatus(it.id, 'played', it.side).catch(() => {}); continue; }
-        seen.add(it.id); it.resume = true; if (!SIDES.includes(it.side)) it.side = SIDES[0]; queue.push(it); // 원래 벽(side)으로 먼저 돌아감
+        seen.add(it.id); it.resume = true; it.ord = ++ordN; if (!SIDES.includes(it.side)) it.side = SIDES[0]; queue.push(it); // 원래 벽(side)으로 먼저 돌아감
       } }
     for (const it of items) {
       if (it.status === 'pending' && reviewOff && !autoOk.has(it.id)) { autoOk.add(it.id); it.side = gbNextSide(items.filter(x => x !== it), cfg); it.status = 'approved'; it.updatedAt = Date.now(); Relay.setStatus(it.id, 'approved', it.side).catch(() => autoOk.delete(it.id)); }
       // 벽이 정해지지 않은 풍등(예전 콘솔에서 승인 등)이나, 풍등을 띄우지 않기로 한 벽 차례인 풍등은 여기서 벽을 정해 관객 폰에도 알림
       if (it.status === 'approved' && !onAir.has(it.id) && (!SIDES.includes(it.side) || noLamp(it.side))) reroute(it, gbNextSide(items.filter(x => x !== it), cfg));
-      if (it.status === 'approved' && !seen.has(it.id)) { seen.add(it.id); queue.push(it); }
+      if (it.status === 'playing' && gone.has(it.id)) { if (Date.now() - gone.get(it.id) > 5000) markPlayed(it.id, it.side); continue; }
+      const bad = badAt.get(it.id); if (bad && Date.now() - bad.t < (bad.n < 3 ? 3000 : 60000)) continue; // 못 연 파일은 조금 뒤 다시
+      // 이 화면에 없는 '송출 중' 풍등도 띄움: 다른 곳에서 열린 외벽 화면이 먼저 가져갔거나, 이 화면이 한 번 열지 못한 것
+      if ((it.status === 'approved' || (it.status === 'playing' && !onAir.has(it.id) && SIDES.includes(it.side))) && !seen.has(it.id)) { seen.add(it.id); if (bad && bad.ord) it.ord = bad.ord; it.up = it.status === 'playing'; queue.push(it); }
     }
     // 살아 있는 목록은 위에서 이 화면이 직접 승인한 것(검수 OFF)까지 넣은 뒤에 만듦
     // (예전엔 승인 전에 만들어서, 검수 OFF일 때 외벽이 먼저 승인한 메시지가 대기열에서 빠진 채 영영 안 나왔음 — 시뮬레이션에서 발견)
@@ -765,52 +810,52 @@ async function preload() {
       ready.set(it.id, URL.createObjectURL(blob));
       schedule();
     }).catch(e => { // 파일이 없으면(이미 파기 등) 건너뜀. 잠깐 끊긴 거면 다음 확인 때 다시 받도록 3번까지는 다시 시도
-      const qi = queue.findIndex(q => q.id === it.id); if (qi >= 0) queue.splice(qi, 1);
       const n = (fileFails.get(it.id) || 0) + 1; fileFails.set(it.id, n);
+      if (it.resume && n < 6 && !/파기/.test(e.message)) { lastErr = e.message; return; } // 떠 있던 풍등은 대기열에 남겨 두고 다시 받음
+      const qi = queue.findIndex(q => q.id === it.id); if (qi >= 0) queue.splice(qi, 1);
       if (n < 3 && !/파기/.test(e.message)) seen.delete(it.id);
       lastErr = e.message;
     }).finally(() => loading.delete(it.id));
   }
 }
 
-// 동시 송출 설정 (검수 콘솔 「동시 송출」): 벽마다 가운데 1개를 포함해 최대 N개(1~10) · 'auto' 대기 인원에 따라 1~10개
+// 동시 송출 설정 (검수 콘솔 「벽마다 함께 띄우기」): 벽마다 가운데 1개를 포함해 최대 N개(1~10) · 'auto'는 최대 개수(10)까지. 떠 있는 풍등을 줄이지 않음
 let multiMode = '10';
 function wallCap() {
-  if (multiMode === 'auto') { const b = queue.length + pendingList.length; return b <= 1 ? 1 : b <= 3 ? 2 : b <= 6 ? 3 : b <= 10 ? 4 : b <= 14 ? 6 : b <= 20 ? 8 : 10; }
   return Math.max(1, Math.min(GB_MAX, +multiMode || GB_MAX));
 }
 // ===== 풍등 연출 =====
 // 새 풍등이 아래에서 떠올라 가운데에 크게 머무르고, 머무는 시간이 지나면 물러나 벽 전체(가운데 포함)에 고르게 자리 잡음.
 // 자리 잡은 풍등은 다음 풍등이 들어올 때까지 제자리에서 둥실거리기만 하고, 새 풍등이 올 때마다 한 단계씩 멀어짐(작아짐). 하나는 아래쪽에 아주 가깝게 떠 있음.
-// 「동시 송출」 개수를 넘으면 가장 오래된(가장 먼) 풍등부터 사라지고, 이때 송출 완료(파기)로 처리됨.
+// 떠 있는 풍등은 시간이 지나도 내려가지 않음. 벽이 최대 개수로 찬 뒤 새 풍등이 들어올 때만, 먼저 올라온 풍등부터 하나씩 위로 날아가고 이때 송출 완료(파기)로 처리됨.
 // 머무는 시간 'keep': 다음 풍등이 올 때까지 가운데에 계속 (최소 10초). 📌고정된 풍등은 스태프가 내릴 때까지 남음(자리는 옮겨 감)
 let holdMode = '10', pins = new Set(), testOn = false, testT0 = 0, evOn = false, hid = false, hidT0 = 0; // hid: 테스트 풍등·행사 영상 때문에 실제 풍등이 가려져 있음
 const onAir = new Map(); // id → 풍등
 const MIN_SHOW = 10000;  // 계속 모드에서 교대되기 전 최소 노출 시간
-const LINGER = 20000;    // 다음 풍등이 없을 때 머무는 시간이 지난 뒤 더 떠 있는 시간. 지나면 벽을 비우고 대기 화면(QR 안내)으로
 const holdMs = () => holdMode === 'keep' ? MIN_SHOW : (+holdMode || 10) * 1000;
-const LK = PANEL_H / 1920, LS = FACADE ? .94 : 1; // 벽이 짧으면 자리는 세로로 좁히고 풍등은 조금 작게
+const LK = (FACADE ? PANEL_H - 180 : PANEL_H) / 1920, LS = FACADE ? .89 : 1; // 벽이 짧으면 자리는 세로로 좁히고 풍등은 조금 작게
 const MAIN = [540, 820 * LK, 640 * LS];
 const DEPTH = [345, 300, 250, 212, 182, 160, 142, 130, 122].map(w => w * LS); // 자리 잡은 풍등의 너비: 최근에 온 것부터
 const NEAR_W = 492 * LS, NEAR_MIN = 4, NEAR_TURNS = 4;            // 아주 가까운 풍등: 4개 이상 떠 있을 때 하나, 새 풍등 4번이 지나면 교대
 const HOMES = [[540, 745], [185, 935], [895, 560], [540, 365], [885, 1000], [190, 550], [180, 175], [900, 185], [330, 1290], [700, 1280]].map(([x, y]) => [x, y * LK]); // 처음 자리 후보
-const glStage = new GbStage(glc, !FACADE); // 외벽 전체 화면은 넓어서 가장자리 다듬기를 끔 (그림이 이미 부드러움)
+const glStage = new GbStage(glc, !FACADE, !ONE); // 외벽 전체 화면은 넓어서 가장자리 다듬기를 끔 (그림이 이미 부드러움)
 const cleanMsg = (it) => String(it.message || '');
 function makeLantern(it, src, isPhoto) {
-  const e = { id: it.id, it, src, isPhoto, test: !!it.test, front: new GbFront(768, cleanMsg(it)), start: performance.now(), mainT: performance.now(), seq: 0, s: null, near: false, nearN: 0, fade: false, done: false, remote: false, gone: 0,
+  const e = { id: it.id, it, src, isPhoto, test: !!it.test, front: new GbFront(768, cleanMsg(it)), start: performance.now(), mainT: performance.now(), seq: 0, s: null, near: false, nearN: 0, done: false, remote: false, gone: 0,
     x: MAIN[0], y: 2420, w: 360, vx: 0, vy: 0, vw: 0, a: 1, dim: 1, ph: Math.random() * 6.28, n: Math.floor(Math.random() * 3), finish: () => release(e) };
   document.fonts && document.fonts.load('40px NanumPen', cleanMsg(it) || '가').then(() => { e.front.msg = null; e.fresh = true; }).catch(() => {});
   e.fresh = true; return e;
 }
 // 풍등 하나를 가운데로. 있던 풍등은 뒤쪽으로 물러남
 function admit(p, lane, e, instant) {
-  e.p = p; e.lane = lane; lane.list.push(e); lane.main = e; e.mainT = performance.now(); e.seq = ++seqN;
+  e.p = p; e.lane = lane; lane.list.push(e); lane.main = e; e.mainT = performance.now(); e.seq = ++seqN; if (e.ord === undefined) e.ord = e.it.ord || ++ordN; if (!e.test) saveOrder();
   if (!PREVIEW || lane === p.test) trim(lane); arrange(p, lane);
   if (instant) { layout(lane); for (const x of lane.list) if (!x.done) { [x.x, x.y, x.w] = x.t; x.vx = x.vy = x.vw = 0; } e.a = 0; }
   else { e.x = MAIN[0] + (p.idx ? 90 : -90); e.vy = -260; }
   syncScene();
 }
-let seqN = 0;
+let seqN = 0, ordN = 0; // seq: 자리 배치용, ord: 벽에 올라온 순서(반대쪽 벽으로 옮겨 가도 그대로)
+function saveOrder() { if (!PREVIEW) try { localStorage.setItem(LS_ORD, JSON.stringify([...[...onAir.values()].filter(e => !e.done && e.ord).sort((a, b) => a.ord - b.ord), ...queue.filter(q => q.resume)].map(e => e.id))); } catch (err) {} }
 // 새 풍등이 들어올 때 한 번, 떠 있는 풍등 모두의 크기와 자리를 다시 정함 (그 사이에는 자리가 바뀌지 않음)
 function arrange(p, lane) {
   const live = lane.list.filter(e => !e.done).sort((a, b) => b.seq - a.seq), old = live.find(e => e.near);
@@ -833,15 +878,36 @@ function arrange(p, lane) {
   }
   live.forEach((e, i) => { e.s = [P[i][0], P[i][1], e.sw]; });
 }
+// 한쪽 벽에만 있던 풍등을 양쪽으로 나눔: 가운데 큰 풍등은 그대로 두고, 나머지 중 절반이 차례로 사라졌다가 반대쪽 벽 아래에서 떠오름
+function splitWalls(key) {
+  const live = p => p[key].list.filter(e => !e.done && !e.leaveAt && !e.hop), [a, b] = [...panels].sort((x, y) => live(y).length - live(x).length);
+  const c = live(a).filter(e => e !== a[key].main).sort((x, y) => y.seq - x.seq), n = Math.floor((live(a).length - live(b).length) / 2);
+  [...c.filter((e, i) => i % 2 === 0), ...c.filter((e, i) => i % 2)].slice(0, n).forEach((e, i) => hop(e, b, i * 260));
+}
+// 풍등을 띄우지 않기로 한 벽(QR 안내)에 떠 있던 풍등을 반대쪽 벽으로 옮김. 합쳐서 최대 개수를 넘는 만큼만 먼저 올라온 순서로 하나씩 위로 날려 보냄
+function mergeWall(p, o) {
+  const now = performance.now(), live = q => q.real.list.filter(e => !e.done && !e.leaveAt), mine = live(p).filter(e => !pinned(e) && !e.hop); if (!mine.length) return;
+  const there = [...live(o), ...live(p).filter(e => e.hop)], room = Math.max(0, wallCap() - there.filter(pinned).length), all = [...mine, ...there.filter(e => !pinned(e))].sort((a, b) => b.ord - a.ord);
+  all.slice(room).reverse().forEach((e, i) => { if (!e.hop) e.leaveAt = now + i * 900; });
+  mine.filter(e => !e.leaveAt).forEach((e, i) => hop(e, o, i * 260));
+}
+function hop(e, to, wait) { e.hop = { to, at: performance.now() + wait }; if (!e.test) Relay.setStatus(e.id, 'playing', to.side).catch(() => {}); }
+function land(e) {
+  const from = e.p, old = e.lane, p = e.hop.to, lane = e.test ? p.test : p.real; e.hop = null;
+  old.list.splice(old.list.indexOf(e), 1); if (old.main === e) old.main = null;
+  e.p = p; e.lane = lane; e.near = false; e.s = null; lane.list.push(e); if (!lane.main) { lane.main = e; e.mainT = performance.now(); }
+  if (old.list.some(x => !x.done)) arrange(from, old); arrange(p, lane);
+  e.x = e === lane.main ? MAIN[0] : e.s[0]; e.y = 2420; e.vx = e.vw = 0; e.vy = -260; e.a = 1; if (!PREVIEW) trim(lane); syncScene();
+}
 const pinned = (e) => !e.test && pins.has(e.id);
-function trim(lane) { // 개수를 넘으면 오래된 것부터 날려 보냄 (고정된 풍등은 제외)
-  const cap = lane === lane.list[0].p.test && multiMode === 'auto' ? GB_MAX : wallCap();
-  for (;;) { const on = lane.list.filter(e => !e.done); if (on.length <= cap) return; const v = on.filter(e => e !== lane.main && !pinned(e)).sort((a, b) => a.start - b.start)[0]; if (!v) return; v.fade = true; v.finish(); }
+function trim(lane) { // 개수를 넘으면 먼저 올라온 것부터 위로 날려 보냄 (고정된 풍등은 제외)
+  const cap = wallCap();
+  for (;;) { const on = lane.list.filter(e => !e.done); if (on.length <= cap) return; const v = on.filter(e => e !== lane.main && !pinned(e)).sort((a, b) => a.ord - b.ord)[0]; if (!v) return; v.finish(); }
 }
 function release(e) { // 하늘 위로 날아가며 송출 완료 → 중간지점에서 즉시 파기 (콘솔에서 내린 건 이미 처리됨)
   if (e.done) return; e.done = true; e.gone = performance.now(); if (e.lane && e.lane.main === e) e.lane.main = null;
   if (e.test) return;
-  if (!e.remote) Relay.setStatus(e.id, 'played', e.p.side).catch(() => {});
+  if (!e.remote) markPlayed(e.id, e.p.side);
   if (!PREVIEW) { played++; lights++; try { localStorage.setItem(LS_KEY, lights); } catch (err) {} }
 }
 function dispose(e) {
@@ -860,17 +926,22 @@ function spawn(p, it, instant) {
     if (e.done) { URL.revokeObjectURL(url); onAir.delete(it.id); return; } // 여는 사이에 콘솔에서 내림
     if (!isPhoto) src.play().catch(() => {});
     e.start = performance.now(); admit(p, p.real, e, instant); if (hid && !isPhoto) src.pause();
-    if (!it.resume) Relay.setStatus(it.id, 'playing', p.side).catch(() => {});
+    badAt.delete(it.id); if (!it.resume && !it.up) Relay.setStatus(it.id, 'playing', p.side).catch(() => {});
     preload(); schedule(); };
-  const bad = () => { if (settled) return; settled = true; clearTimeout(guard); p.loading = false; if (!e.done) release(e); URL.revokeObjectURL(url); onAir.delete(it.id); schedule(); }; // 열리지 않는 파일은 건너뜀
+  const bad = () => { if (settled) return; settled = true; clearTimeout(guard); p.loading = false; URL.revokeObjectURL(url); onAir.delete(it.id);
+    // 열리지 않는 파일: 지우지 않고 나중에 다시 엶 (다른 화면에서는 잘 나오고 있을 수 있음). 처음부터 세 번 다 못 연 새 풍등만 송출 완료로 넘김
+    const b = badAt.get(it.id) || { n: 0 }; b.n++; b.t = Date.now(); b.ord = it.ord; badAt.set(it.id, b);
+    if (!e.done) { const c = lastItems.get(it.id); if (b.n >= 3 && !it.resume && !it.up && (!c || c.status === 'approved')) markPlayed(it.id, p.side); else seen.delete(it.id); }
+    schedule(); };
   if (isPhoto) { src.onload = ok; src.onerror = bad; src.src = url; guard = setTimeout(bad, 5000); }
-  else { src.muted = src.playsInline = src.loop = true; src.onloadeddata = ok; src.onerror = bad; src.src = url; src.load(); guard = setTimeout(bad, 15000); }
+  else { src.muted = src.playsInline = src.loop = true; src.onloadeddata = ok; src.onerror = bad; src.src = url; src.load(); src.play().catch(() => {}); guard = setTimeout(bad, 15000); }
 }
 function schedule() {
-  if (paused || PREVIEW || hid || !glStage.ok) return; // 테스트 풍등·행사 영상 표시 중에는 실제 풍등이 대기열에서 기다림
+  if (paused || PREVIEW || hid || !glStage.ok || (!cfgOk && performance.now() < 20000)) return; // 테스트 풍등·행사 영상 표시 중에는 실제 풍등이 대기열에서 기다림
   const now = performance.now(), cap = wallCap();
   for (const p of panels) {
     const lane = p.real, m = lane.main, live = lane.list.filter(e => !e.done), off = noLamp(p.side);
+    if (off && !panels.some(q => q.loading) && !queue.some(q => q.resume)) mergeWall(p, panels.find(q => q !== p));
     if (p.loading) continue;
     const mine = queue.filter(q => q.side === p.side), back = mine.find(q => q.resume), next = back || (off ? null : mine[0]);
     if (back) { if (ready.has(back.id)) { queue.splice(queue.indexOf(back), 1); spawn(p, back, true); } continue; } // 화면이 다시 켜졌을 때는 원래 모습으로 바로
@@ -884,8 +955,6 @@ function schedule() {
     }
     if (!live.length) continue;
     if (!m && live.length === 1 && !(off && !pinned(live[0]))) { if (!p.emptyT) p.emptyT = now; if (now - p.emptyT > 1600) { p.emptyT = 0; recall(live[0]); } continue; } // 하나만 남으면 다시 가운데로
-    if (holdMode !== 'keep' || off) if (now - Math.max(...live.map(e => e.mainT)) >= holdMs() + (off ? 0 : LINGER))
-      live.filter(e => !pinned(e)).sort((a, b) => b.w - a.w).forEach((e, i) => { if (!e.leaveAt) e.leaveAt = now + i * 450; });
   }
 }
 function recall(e) { e.lane.main = e; e.near = false; e.mainT = performance.now(); e.front.resize(768); e.fresh = true; }
@@ -923,6 +992,7 @@ function drawFlow(G, t, dt) { // 벽의 풍등보다 뒤에 그림
     G.spark(x + d.o * s * .35 + 14 * Math.sin(t * .7 + d.p), y + d.o * s + 18 * Math.sin(d.q * 12 - t * .6 + d.p), d.r * (1.5 + w), flowA * (.3 + .7 * w) * (.6 + .4 * Math.sin(t * 2.3 + d.p)) * gbSmooth(0, .06, d.q) * (1 - gbSmooth(.9, 1, d.q))); }
 }
 const sheen = [...stage.querySelectorAll('.fc b')];
+const GL_MAX = gbClamp(+QS.get('gl') || .7, .3, 1); // 외벽 전체 화면의 풍등 그림만 70% 크기로 그려 늘림(글·QR은 원래 크기). 그릴 양이 절반이 되어 OBS가 덜 밀림. 주소에 &gl=1 을 붙이면 원래 크기
 let fps = 0, fpsN = 0, fpsT = 0;
 function draw(ms) {
   requestAnimationFrame(draw);
@@ -934,7 +1004,8 @@ function draw(ms) {
   const dt = Math.min(.05, Math.max(0, (ms - lastT) / 1000)), t = ms / 1000; lastT = ms; frameN++;
   if (evDraw(ms)) return; // 행사 영상이 화면을 다 덮은 동안에는 풍등을 그리지 않음
   if (!glStage.ok || !glStage.atlas) return;
-  const G = glStage, W = PANEL_W; G.begin(STAGE_W, STAGE_H, gbClamp(viewScale * (devicePixelRatio || 1), .3, 1));
+  const G = glStage, W = PANEL_W; const full = gbClamp(viewScale * (devicePixelRatio || 1), .3, 1);
+  if (ONE) G.begin(STAGE_W, STAGE_H, full, GL_MAX); else G.begin(STAGE_W, STAGE_H, FACADE ? Math.min(full, GL_MAX) : full);
   G.at(0, 0); if (FACADE) drawMid(G, t, dt);
   for (const p of panels) {
     const lane = testOn ? p.test : p.real, busy = lane.list.some(e => !e.done), D = deco[p.idx], k = Math.min(1, dt * .8), H = WALL_H[p.idx], here = () => G.at(WALLS[p.idx][0], WALLS[p.idx][1], WALL_K[p.idx]);
@@ -947,12 +1018,75 @@ function draw(ms) {
     for (const c of D.far) small(c, 12 + c.z * 52, gbMix(.62, .85, p.calm) * (.55 + .45 * c.z), .006 + c.z * .008);
     for (const c of D.near) small(c, 80 + c.z * 120, p.calm * (.35 + .45 * c.z) * gbSmooth(.42, .72, c.y), .012 + c.z * .01); // 대기 화면에서는 아래쪽에 큰 풍등들도
     if (FACADE) { G.at(0, 0); drawFlow(G, t, p.idx ? 0 : dt); here(); }
-    if (p.qrA > .01) G.lantern({ x: (FACADE ? 838 : 802) + Math.sin(t * .4) * 8, y: (FACADE ? 272 : 344) + Math.sin(t * .7) * 9 + (1 - p.qrA) * -520, w: FACADE ? 330 : 392, rot: Math.sin(t * .6) * .02, lit: 1, flick: gbFlick(t), alpha: p.qrA });
+    if (p.qrA > .01) G.lantern({ x: (FACADE ? 838 : 802) + Math.sin(t * .4) * 8, y: (FACADE ? 222 : 344) + Math.sin(t * .7) * 9 + (1 - p.qrA) * -520, w: FACADE ? 330 : 392, rot: Math.sin(t * .6) * .02, lit: 1, flick: gbFlick(t), alpha: p.qrA });
     drawLane(G, p, lane, t, dt);
     drawTrail(G, p.idx, t, dt);
     G.noClip();
   }
-  G.flush();
+  G.flush(); if (ONE) drawOver(G, full);
+}
+// ===== 캔버스 한 장 모드 (ONE) =====
+// 글·QR·로고 덩어리마다 그림(스프라이트)을 한 번만 만들어 두고, 매 프레임 #dom의 투명도·자리대로 캔버스에 그림. 글자가 바뀐 덩어리만 다시 만듦 (시계 등)
+const over = []; let skyT = null, maskT = null, overS = 0;
+const pxs = v => parseFloat(v) || 0;
+async function overLoad() {
+  try {
+    await Promise.all([...['700 40px Wooridaum', '400 40px Wooridaum', '40px DMSerif'].map(f => document.fonts.load(f, '새해 2027 SAC').catch(() => {})), ...[...layer.querySelectorAll('img')].map(i => i.decode().catch(() => {}))]);
+    const art = new Map(); await Promise.all([...new Set([...layer.querySelectorAll('.fc i, .fc b')].map(e => e.style.getPropertyValue('--u')))].map(async u => art.set(u, await gbImg(u.trim().slice(4, -1).replace(/["']/g, '')))));
+    const sky = await gbImg('assets/lantern/sky.webp'); if (sky) skyT = glStage.tex(sky, true);
+    if (!skyT || [...art.values()].some(i => !i)) throw new Error('그림을 받지 못함');
+    for (const p of panels) for (const el of p.el.querySelectorAll('.foot, .slogan, .scene > *, .clk i')) over.push({ el, K: WALL_K[p.idx], wall: p.idx, chain: chainOf(el), art });
+    for (const el of layer.querySelectorAll('.fc')) { over.push({ el, K: 1, wall: -1, chain: [el], art }); for (const b of el.querySelectorAll('b')) over.push({ el: b, K: 1, wall: -1, chain: [el], art, sheen: true }); }
+  } catch (e) { lastErr = '글 그림 준비 실패: ' + e.message; setTimeout(() => location.reload(), 10000); }
+}
+function chainOf(el) { const c = []; for (let e = el; e && !e.classList.contains('panel'); e = e.parentElement) c.push(e); return c; } // 투명도가 곱해지는 위쪽 덩어리들
+// 지금 화면에 놓인 자리를 도면 좌표로 (움직이는 중이면 그만큼 뺌)
+const offY = u => u.chain.reduce((s, e) => { if (!e.parentElement.classList.contains('scene')) return s; const m = getComputedStyle(e).transform; return m === 'none' ? s : s + new DOMMatrix(m).f * u.K; }, 0);
+function overTex(u, c) { const gl = glStage.gl; gl.activeTexture(gl.TEXTURE0); if (u.t) glStage.upload(u.t, c); else u.t = glStage.tex(c, false); }
+function overPaint(u, S) {
+  const o = stage.getBoundingClientRect(), vs = viewScale, dy = offY(u), at = r => [(r.left - o.left) / vs, (r.top - o.top) / vs - dy, r.width / vs, r.height / vs], R = at(u.el.getBoundingClientRect()), Q = S * u.K; // Q: CSS 1px이 그림에서 몇 픽셀인지
+  if (u.sheen) { const c = document.createElement('canvas'), i = u.art.get(u.el.style.getPropertyValue('--u')); c.width = Math.round(R[2] * S); c.height = Math.round(R[3] * S); c.getContext('2d').drawImage(i, 0, 0, c.width, c.height); u.box = R; overTex(u, c); return; }
+  const pad = 100, x0 = Math.floor((R[0] - pad) * S), y0 = Math.floor((R[1] - pad) * S), w = Math.ceil((R[2] + pad * 2) * S) + 1, h = Math.ceil((R[3] + pad * 2) * S) + 1;
+  const mk = () => { const c = document.createElement('canvas'); c.width = w; c.height = h; return c; }, c = mk(), g = c.getContext('2d'); g.imageSmoothingQuality = 'high';
+  const loc = r => { const b = at(r); return [b[0] * S - x0, b[1] * S - y0, b[2] * S, b[3] * S]; };
+  const shadows = s => s === 'none' ? [] : s.split(/,(?![^(]*\))/).map(q => { const n = q.replace(/rgba?\([^)]*\)/, '').trim().split(/\s+/).map(pxs); return [q.match(/rgba?\([^)]*\)/)[0], n[2]]; });
+  const cast = (src, list) => { for (const [col, b] of list) { g.save(); g.shadowColor = col; g.shadowBlur = b * Q; g.shadowOffsetX = 20000; g.drawImage(src, -20000, 0); g.restore(); } };
+  const grad = (s, x, y, W, H, flip) => { const hz = /90deg/.test(s), q = hz ? g.createLinearGradient(flip ? x + W : x, 0, flip ? x : x + W, 0) : g.createLinearGradient(0, y, 0, y + H), st = [...s.matchAll(/(rgba?\([^)]*\))\s*([\d.]+%)?/g)]; st.forEach((m, i) => q.addColorStop(m[2] ? pxs(m[2]) / 100 : i / (st.length - 1), m[1])); return q; };
+  const box = el => {
+    const s = getComputedStyle(el), [x, y, W, H] = loc(el.getBoundingClientRect()), art = u.art.get(el.style.getPropertyValue('--u'));
+    if (art) { const b = mk(); b.getContext('2d').drawImage(art, x, y, W, H); const f = s.filter.match(/drop-shadow\((rgba?\([^)]*\)) \S+ \S+ (\S+)\)/); if (f) cast(b, [[f[1], pxs(f[2])]]); g.drawImage(b, 0, 0); return; }
+    if (el.tagName === 'IMG') { g.drawImage(el, x, y, W, H); return; }
+    if (el.tagName === 'svg') { const v = el.viewBox.baseVal; g.save(); g.translate(x, y); g.scale(W / v.width, H / v.height); el.querySelectorAll('path').forEach(p => { g.fillStyle = getComputedStyle(p).fill; g.fill(new Path2D(p.getAttribute('d'))); }); g.restore(); return; }
+    const bw = pxs(s.borderTopWidth) * Q, rad = s.borderTopLeftRadius.endsWith('%') ? W / 2 : pxs(s.borderTopLeftRadius) * Q, solid = s.backgroundColor !== 'rgba(0, 0, 0, 0)', flip = s.transform.startsWith('matrix(-1');
+    const rr = (q, i) => { q.beginPath(); q.roundRect(x + i, y + i, W - i * 2, H - i * 2, Math.max(0, rad - i)); };
+    if (s.boxShadow !== 'none') { const b = mk(), q = b.getContext('2d'); rr(q, 0); q.fill(); cast(b, shadows(s.boxShadow)); }
+    if (solid) { g.fillStyle = s.backgroundColor; rr(g, 0); g.fill(); } else if (s.backgroundImage.startsWith('linear')) { g.fillStyle = grad(s.backgroundImage, x, y, W, H, flip); g.fillRect(x, y, W, H); }
+    if (bw) { g.strokeStyle = s.borderTopColor; g.lineWidth = bw; rr(g, bw / 2); g.stroke(); }
+    const a = getComputedStyle(el, '::after'); if (a.content !== 'none' && a.content !== 'normal') { const W2 = pxs(a.width) * Q, H2 = pxs(a.height) * Q; g.save(); if (flip) { g.translate(x * 2 + W, 0); g.scale(-1, 1); } g.translate(x + W - pxs(a.right) * Q - W2 / 2, y + pxs(a.top) * Q + H2 / 2); const m = new DOMMatrix(a.transform); g.transform(m.a, m.b, m.c, m.d, 0, 0); g.fillStyle = a.backgroundColor; g.fillRect(-W2 / 2, -H2 / 2, W2, H2); g.restore(); }
+  };
+  const text = n => { // 글자마다 브라우저가 정한 자리를 그대로 읽어서 그림
+    const s = getComputedStyle(n.parentElement), sz = pxs(s.fontSize), sh = shadows(s.textShadow), b = sh.length ? mk() : c, q = sh.length ? b.getContext('2d') : g, r = document.createRange(), f = k => `${s.fontWeight} ${k}px ${s.fontFamily}`;
+    q.font = f(sz); const asc = Math.round(q.measureText('가').fontBoundingBoxAscent); q.font = f(sz * Q); q.fillStyle = s.color; q.textBaseline = 'alphabetic'; q.fontKerning = 'none';
+    for (let i = 0; i < n.data.length; i++) { if (!n.data[i].trim()) continue; r.setStart(n, i); r.setEnd(n, i + 1); const e = r.getClientRects()[0]; if (!e) continue; const [x, y] = loc(e); q.fillText(n.data[i], x, y + asc * Q); }
+    if (sh.length) { cast(b, sh); g.drawImage(b, 0, 0); }
+  };
+  const walk = el => { if (el !== u.el && over.some(o => o.el === el)) return; box(el); if (el.tagName !== 'svg') for (const n of el.childNodes) if (n.nodeType === 1) walk(n); else if (n.nodeType === 3 && n.data.trim()) text(n); };
+  walk(u.el); u.box = [x0 / S, y0 / S, w / S, h / S]; overTex(u, c);
+}
+function drawOver(G, S) {
+  if (overS !== S) { overS = S; for (const u of over) u.sig = null; // 화면 크기가 바뀌면 모두 다시 만듦
+    const c = document.createElement('canvas'), x0 = MID[0] - 12, w = MID[2] + 24; c.width = Math.round(w * S); c.height = Math.round(STAGE_H * S); const g = c.getContext('2d'); g.scale(S, S); g.translate(-x0, 0); g.fill(new Path2D(layer.querySelector('.fcMask path').getAttribute('d')), 'evenodd'); g.globalCompositeOperation = 'source-over';
+    G.gl.activeTexture(G.gl.TEXTURE0); if (maskT) G.upload(maskT, c); else maskT = G.tex(c, false); maskT.box = [x0, 0, w, STAGE_H]; }
+  const op = new Map(), alpha = u => u.chain.reduce((a, e) => { if (a < .004) return 0; if (!op.has(e)) op.set(e, +getComputedStyle(e).opacity); return a * op.get(e); }, 1), sky = (b, r) => ({ r, sky: [r[0] - r[2] * .08, r[1] - r[3] * .02, r[2] * 1.16, r[3] * 1.5], a: +getComputedStyle(b, '::before').opacity });
+  const live = over.map(u => [u, alpha(u)]).filter(([, a]) => a >= .004); let made = 0;
+  for (const u of over) { const s = u.el.textContent; if (u.sig === s) continue; if (made >= 2 && !live.some(([v]) => v === u)) continue; overPaint(u, S); u.sig = s; made++; } // 안 보이는 덩어리는 한 프레임에 두 개까지만 미리 만듦
+  G.compose(S, [26 / 255, 17 / 255, 10 / 255], skyT, [...panels.map(p => sky(p.bg, WALLS[p.idx])), sky(bgs.mid, MID)]);
+  let wall = null;
+  for (const [u, a] of live) {
+    if (u.wall !== wall) { wall = u.wall; G.clip(...(wall < 0 ? MID : WALLS[wall])); }
+    const [x, y, w, h] = u.box; if (u.sheen) { const q = u.el.x; if (q !== undefined && q < 130 && q > -30) G.sheen(u.t, x, y, w, h, q, a); } else G.sprite(u.t, x, Math.round((y + offY(u)) * S) / S, w, h, a);
+  }
+  G.noClip(); G.sprite(maskT, ...maskT.box); G.flush();
 }
 function drawTrail(G, wall, t, dt) {
   for (let i = trail.length - 1; i >= 0; i--) { const s = trail[i]; if (s.wall !== wall) continue; s.l -= dt / s.d; if (s.l <= 0) { trail.splice(i, 1); continue; } s.vy += (s.ay - s.vy) * dt * .8; s.vx += Math.sin(t * 2 + s.p) * 30 * dt; s.x += s.vx * dt; s.y += s.vy * dt; G.spark(s.x, s.y, s.r, Math.sin(Math.min(1, (1 - s.l) * 6) * 1.57) * s.l); }
@@ -962,11 +1096,11 @@ function drawLane(G, p, lane, t, dt) {
   layout(lane); const now = performance.now(); lane.here = (lane.here || 0) + ((lane.main ? 1 : 0) - (lane.here || 0)) * Math.min(1, dt * 1.6);
   for (const e of [...lane.list]) {
     if (e.leaveAt && now >= e.leaveAt && !e.done) e.finish();
-    if (e.done && e.fade) { e.a -= dt / 2.2; e.w *= 1 - .09 * dt; e.y -= 22 * dt; if (e.a <= 0) { dispose(e); continue; } } // 가장 먼 풍등은 멀리서 스르르 사라짐
-    else if (e.done) { const T = (now - e.gone) / 1000; e.vy += (-520 - e.vy) * dt * .9; e.y += e.vy * dt; e.x += (e.vx *= 1 - dt) * dt; e.w = Math.max(120, e.w - e.w * .22 * dt); if (e.y < -e.w * .8 || T > 9) { dispose(e); continue; } }
+    if (e.done) { const T = (now - e.gone) / 1000; e.vy += (-520 - e.vy) * dt * .9; e.y += e.vy * dt; e.x += (e.vx *= 1 - dt) * dt; e.w = Math.max(120, e.w - e.w * .22 * dt); if (e.y < -e.w * .8 || T > 9) { dispose(e); continue; } }
+    else if (e.hop && now >= e.hop.at) { e.a -= dt / .8; e.y -= 60 * dt; if (e.a <= 0) { land(e); continue; } }
     else { const on = e === lane.main, om = on ? 1.9 : 1.25; // 임계 감쇠 스프링: 부드럽게 출발해 흔들림 없이 멈춤
       ['x', 'y', 'w'].forEach((q, i) => { const v = 'v' + q; e[v] += (om * om * (e.t[i] - e[q]) - 2 * om * e[v]) * dt; e[q] += e[v] * dt; }); }
-    if (!e.done) e.a = Math.min(1, e.a + dt * 1.2); e.dim += ((e === lane.main ? 1 : .6 + .36 * gbSmooth(120, 330, e.w)) - e.dim) * dt; // 멀수록 조금 어둡게
+    if (!e.done && !(e.hop && now >= e.hop.at)) e.a = Math.min(1, e.a + dt * 1.2); e.dim += ((e === lane.main ? 1 : .6 + .36 * gbSmooth(120, 330, e.w)) - e.dim) * dt; // 멀수록 조금 어둡게
     if (e === lane.main && e.vy < -40 && !e.done && Math.random() < dt * 60) spill(p.idx, e.x, e.y, e.w, 1 + Math.round(-e.vy / 300));
   }
   // 먼 것(작은 것)부터 그리고 가운데 풍등을 맨 앞에
@@ -1132,7 +1266,8 @@ async function previewPoll() {
     const items = (await Relay.list('playing')).sort((a, b) => (a.updatedAt || a.createdAt) - (b.updatedAt || b.createdAt)), alive = new Set(items.map(x => x.id));
     for (const e of onAir.values()) if (!e.done && !alive.has(e.id)) { e.remote = true; e.finish(); } // 외벽에서 내려간 것
     for (const it of items) {
-      if (onAir.has(it.id)) continue;
+      const e = onAir.get(it.id), to = e && !e.done && !e.hop && e.lane && panels.find(q => q.side === it.side); if (to && to !== e.p) hop(e, to, 0); // 외벽에서 반대쪽 벽으로 옮겨 간 것
+      if (e) continue;
       const p = panels.find(q => q.side === it.side) || panels[0]; it.resume = true;
       try { ready.set(it.id, URL.createObjectURL(await Relay.getFile(it.id))); } catch (e) { lastErr = e.message; continue; }
       for (let i = 0; i < 100 && p.loading; i++) await new Promise(r => setTimeout(r, 50));
@@ -1162,9 +1297,11 @@ setInterval(() => {
 let lampWall = '', evenOut = ''; // evenOut: 한쪽 벽에만 띄우다가 양쪽으로 바꿨을 때, 대기 풍등이 몰려 있는 벽
 function lampChanged() {
   const was = lampWall; lampWall = gbLampWall(cfg); if (was === lampWall || PREVIEW) return;
-  evenOut = lampWall ? '' : was; lastPoll = 0; poll();
+  evenOut = lampWall ? '' : was; if (gbWallQr(cfg) === 'off') { splitWalls('real'); splitWalls('test'); } // 떠 있던 풍등도 바로 나눔
+  lastPoll = 0; poll();
 }
 function applyReview(c) {
+  cfgOk = true;
   cfg = Object.assign({ ...DEFAULT_CONFIG }, c); lampChanged(); const was = reviewOff; reviewOff = cfg.review_mode === 'off'; if (reviewOff && !was) poll();
   holdMode = gbHold(cfg); pins = new Set(gbPins(cfg)); multiMode = String(cfg.wall_multi || GB_MAX); setTest(cfg.wall_test === 'on'); evApply();
   if (!PREVIEW) for (const p of panels) if (p.real.list.length) trim(p.real);
@@ -1172,7 +1309,7 @@ function applyReview(c) {
 }
 evLoad(); if (PREVIEW) setInterval(evLoadPv, 5000);
 tickClock(); setInterval(tickClock, 500); setInterval(syncScene, 500);
-glStage.load(true).then(s => { // 그래픽 재료를 못 받았으면(네트워크 등) 잠시 뒤 다시 시도
+glStage.load(true).then(async s => { if (ONE && s.ok) await overLoad(); // 그래픽 재료를 못 받았으면(네트워크 등) 잠시 뒤 다시 시도
   if (!s.ok) { lastErr = '풍등 그래픽을 불러오지 못했어요'; setTimeout(() => location.reload(), 10000); return; }
   requestAnimationFrame(draw); schedule(); if (PREVIEW) previewPoll();
 });
