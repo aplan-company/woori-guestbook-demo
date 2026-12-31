@@ -68,20 +68,16 @@
   #evp button, #evp select { font:inherit; font-weight:700; color:var(--cream); background:rgba(255,206,130,.16); border:0; border-radius:10px; padding:8px 12px; cursor:pointer; } #evp option { color:#000; }
   #evp .add { background:linear-gradient(#ffd27a,#f6a93b); color:#2b1704; } #evp .ft { display:flex; gap:10px; margin-top:16px; align-items:center; } #evp .msg { flex:1; color:#ffb27a; } #evp label { white-space:nowrap; cursor:pointer; }
   /* 외벽 전체 화면(?facade): 가운데 띠 3개와 반원, 창문을 가리는 검은 마스크 */
-  @font-face { font-family:"DMSerif"; src:url(assets/facade/dmserif.woff2) format("woff2"); font-display:block; }
   .fc { position:absolute; left:1078px; width:1670px; }
-  .fc.top { top:774px; height:295px; text-align:center; font-family:"DMSerif",serif; color:#f7f5f2; line-height:1; white-space:nowrap; text-shadow:0 0 46px rgba(10,6,3,.95), 0 0 18px rgba(10,6,3,.8); }
-  .fc.top div { position:absolute; left:0; right:0; } .fc.top div:first-child { top:27px; font-size:121px; } .fc.top div + div { top:147px; font-size:131px; letter-spacing:.05em; text-indent:.05em; }
   .fc i, .fc b { position:absolute; left:50%; top:50%; transform:translate(-50%,-50%); background:var(--u) 50% 50%/100% 100% no-repeat; } .fc i { filter:drop-shadow(0 0 26px rgba(10,6,3,.9)); }
+  .fc .t { transform:none; }
   .fc b { -webkit-mask:var(--u) 50% 50%/100% 100% no-repeat; mask:var(--u) 50% 50%/100% 100% no-repeat; background:linear-gradient(100deg, transparent 42%, rgba(255,250,235,.85) 50%, transparent 58%) 130% 0/300% 100% no-repeat; } /* 글자를 훑는 빛: draw()에서 움직임 */
   /* 외벽 전체 화면은 넓어서 겹쳐 섞는 층과 늘 도는 CSS 움직임을 없앰 (OBS가 밀리면 화면이 깜빡이거나 찢어짐). 색은 그대로 */
   .fcd.bg::before { animation:none; mix-blend-mode:normal; background-color:#1a110a; background-blend-mode:screen; }
-  .fc u { position:absolute; top:127px; width:330px; height:4px; background:linear-gradient(90deg, transparent, #ffd98a); } .fc u::after { content:""; position:absolute; right:-14px; top:-7px; width:18px; height:18px; background:#ffe7b0; transform:rotate(45deg) skew(12deg,12deg); }
   .fc { transition:opacity 1.2s, visibility 1.2s; } .fc.v2, .bothOn .fc.v1 { opacity:0; visibility:hidden; } .bothOn .fc.v2 { opacity:1; visibility:visible; } /* v1: 기본 문구, v2: 양쪽 벽 모두 풍등일 때 */
   .fc .say { position:absolute; left:320px; right:320px; top:0; line-height:277px; text-align:center; white-space:nowrap; font-weight:700; font-size:69px; letter-spacing:-.02em; color:#fff3dc; text-shadow:0 0 40px rgba(10,6,3,.95), 0 0 14px rgba(10,6,3,.8); }
   .fc .q { position:absolute; top:8px; width:261px; height:261px; box-sizing:border-box; padding:19.5px; border-radius:16px; background:#fff3dc; } .fc .q:first-child { left:59px; } .fc .q + .q { right:59px; }
   .fc .q svg, .fc .q img { display:block; width:222px; height:222px; } .fc .q svg path { fill:#170d05; } /* 한 칸이 6픽셀로 딱 떨어지게 */
-  .fc u:first-child { left:98px; } .fc u + u { right:98px; transform:scaleX(-1); }
   /* 외벽 전체 화면의 벽은 1080×1920보다 짧아서 글과 QR을 위로 올림 */
   .fcd .sc-qr { top:-355px; } .fcd .sc-title .pill { margin-top:290px; } .fcd .sc-clock .label { margin-top:260px; }
   /* 현장에서 벽 아래쪽이 앞 구조물에 가려져서(12/30 사진) 슬로건과 로고를 180px 올림. 풍등 자리도 LK로 그만큼 위로 */
@@ -185,7 +181,9 @@ const panels = SIDES.map((side, idx) => {
 if (FACADE) {
   const el = document.createElement('div');
   const band = (v, y, h, html) => `<div class="fc ${v}" style="top:${y}px;height:${h}px">${html}</div>`, gold = (f, w, h) => ['i', 'b'].map(t => `<${t} style="--u:url(assets/facade/${f}.webp);width:${w}px;height:${h}px"></${t}>`).join('');
-  el.innerHTML = `<div class="fc top v1"><div>SAC NEW YEAR’S EVE</div><div>CONCERT</div></div>${band('v1', 1302, 259, '<u></u><u></u>' + gold('adieu', 725, 235))}${band('v1', 1816, 277, gold('y2026', 672, 245))}
+  // 기본 문구 세 줄: 매드매퍼 기본 템플릿에서 딴 글자를 템플릿과 같은 자리(전체 화면 좌표)·같은 크기로 놓아 전환할 때 움직이지 않게 함
+  const tpl = (f, x, y, w, h) => (f === 'sac' ? ['i'] : ['i','b']).map(t => `<${t} class="t" style="--u:url(assets/facade/t_${f}.webp);left:${x - 1078}px;top:${y - (y < 1200 ? 774 : y < 1700 ? 1302 : 1816)}px;width:${w}px;height:${h}px"></${t}>`).join('');
+  el.innerHTML = `${band('v1', 774, 295, tpl('sac', 1335, 821, 1158, 198))}${band('v1', 1302, 259, tpl('adieu', 1597, 1318, 632, 227))}${band('v1', 1816, 277, tpl('2026', 1657, 1834, 512, 242))}
   ${band('v2', 774, 295, gold('adieu', 725, 235))}${band('v2', 1302, 259, gold('y2026', 603, 220))}${band('v2', 1816, 277, `<div class="q">${QR}</div><div class="q">${QR}</div><div class="say">QR을 찍고 새해 소망을 띄우세요.</div>`)}
   <svg class="fcMask" width="3840" height="2400" viewBox="0 0 3840 2400"><path fill="#000" fill-rule="evenodd" d="M-9-9H3849V2409H-9Z${HOLES.map(([x, y, w, h]) => `M${x} ${y}h${w}v${h}h${-w}Z`).join('')}M1258 774A656.5 698 0 0 1 2571 774H2332A417.5 478 0 0 0 1497 774Z"/></svg>`;
   stage.append(...el.children);
